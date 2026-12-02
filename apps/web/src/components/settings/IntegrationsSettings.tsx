@@ -1189,52 +1189,28 @@ function BrowserAutoShowFloatingPreviewSetting({ disabled }: { readonly disabled
   );
 }
 
-function ProjectDefaultBrowserProfileSetting() {
+function ProjectDefaultBrowserProfileSetting({
+  profiles,
+  value,
+  disabled,
+  onValueChange,
+}: {
+  readonly profiles: ReadonlyArray<BrowserProfile>;
+  readonly value: string | null;
+  readonly disabled: boolean;
+  readonly onValueChange: (profileId: string | null) => void;
+}) {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
-  const { scope } = useSettingsScope();
-  const hydrated = useClientSettingsHydrated();
-  const profiles = useClientSettings((settings) =>
-    resolveBrowserProfiles(settings.browserProfiles),
-  );
-  const defaults = useClientSettings((settings) => settings.browserProjectDefaultProfileIds);
-  if (scope.kind !== "project" && scope.kind !== "checkout") return null;
-
-  const keys = scope.members.map((project) =>
-    scopedProjectKey(scopeProjectRef(project.environmentId, project.id)),
-  );
-  const values = new Set(
-    keys.map((key) => findPersistentBrowserProfile(profiles, defaults[key])?.id ?? ""),
-  );
-  const value = values.size === 1 ? ([...values][0] ?? "") : null;
   const setting = searchableSetting("project-default-browser-profile");
   const deviceDefault = gt("Use device default");
-
-  const save = (profileId: string | null) => {
-    if (!hydrated || profileId === null) return;
-    void persistClientSettingsUpdate((current) => {
-      const next = { ...current.browserProjectDefaultProfileIds };
-      const profile = findPersistentBrowserProfile(
-        resolveBrowserProfiles(current.browserProfiles),
-        profileId,
-      );
-      if (profileId !== "" && !profile) return current;
-      for (const key of keys) {
-        if (profile) next[key] = profile.id;
-        else delete next[key];
-      }
-      return { ...current, browserProjectDefaultProfileIds: next };
-    }).catch(() => {
-      toastManager.add({ type: "error", title: gt("Setting not saved") });
-    });
-  };
 
   return (
     <SettingsRow
       {...setting}
       description={gt("Profile used for new browser tabs in this project on this device.")}
       control={
-        <Select disabled={!hydrated || keys.length === 0} value={value} onValueChange={save}>
+        <Select disabled={disabled} value={value} onValueChange={onValueChange}>
           <SelectTrigger size="sm" className="w-full sm:w-52" aria-label={setting.title}>
             <SelectValue>
               {value === null
@@ -1244,13 +1220,11 @@ function ProjectDefaultBrowserProfileSetting() {
           </SelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             <SelectItem value="">{deviceDefault}</SelectItem>
-            {profiles
-              .filter((profile) => profile.kind === "persistent")
-              .map((profile) => (
-                <SelectItem key={profile.id} value={profile.id}>
-                  {profile.name}
-                </SelectItem>
-              ))}
+            {profiles.map((profile) => (
+              <SelectItem key={profile.id} value={profile.id}>
+                {profile.name}
+              </SelectItem>
+            ))}
           </SelectPopup>
         </Select>
       }
@@ -1263,13 +1237,18 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
   const gt = useGT();
   const userProfiles = useClientSettings((settings) => settings.browserProfiles);
   const defaultProfileId = useClientSettings((settings) => settings.browserDefaultProfileId);
+  const projectDefaults = useClientSettings((settings) => settings.browserProjectDefaultProfileIds);
   const settingsHydrated = useClientSettingsHydrated();
   // Profile edits pair with profile data on disk, so they save for this device in every scope.
   const updateSettings = useUpdatePrimarySettings();
   const updateDefaultProfile = useUpdateScopedSettings();
   const { scope } = useSettingsScope();
-  // The menu edits the device default. Project scopes have their own control.
-  const defaultProfileReadOnly = scope.kind === "project" || scope.kind === "checkout";
+  const projectKeys =
+    scope.kind === "project" || scope.kind === "checkout"
+      ? scope.members.map((project) =>
+          scopedProjectKey(scopeProjectRef(project.environmentId, project.id)),
+        )
+      : null;
   const { environments, isReady: environmentsReady } = useEnvironments();
   const primaryEnvironment = usePrimaryEnvironment();
   // Cookie import runs on this desktop, whose policy the primary environment reports.
@@ -1317,8 +1296,42 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
 
   const profiles = resolveBrowserProfiles(userProfiles);
   const listedProfiles = profiles.filter((profile) => profile.kind !== "incognito");
-  const resolvedDefaultId =
+  const deviceDefaultId =
     findBrowserProfile(listedProfiles, defaultProfileId)?.id ?? DEFAULT_BROWSER_PROFILE_ID;
+  const projectProfileIds = new Set(
+    projectKeys?.map(
+      (key) => findPersistentBrowserProfile(listedProfiles, projectDefaults[key])?.id ?? "",
+    ),
+  );
+  const projectDefaultId = projectProfileIds.size === 1 ? ([...projectProfileIds][0] ?? "") : null;
+  const resolvedDefaultId = projectKeys ? projectDefaultId : deviceDefaultId;
+  const defaultProfileDisabled =
+    profileWritesDisabled || importInFlight || projectKeys?.length === 0;
+
+  const setDefaultProfile = (profileId: string | null) => {
+    if (profileWritesDisabled || importInFlightRef.current || profileId === null) return;
+    if (!projectKeys) {
+      updateDefaultProfile({ browserDefaultProfileId: profileId });
+      return;
+    }
+    if (projectKeys.length === 0) return;
+
+    void persistClientSettingsUpdate((current) => {
+      const next = { ...current.browserProjectDefaultProfileIds };
+      const profile = findPersistentBrowserProfile(
+        resolveBrowserProfiles(current.browserProfiles),
+        profileId,
+      );
+      if (profileId !== "" && !profile) return current;
+      for (const key of projectKeys) {
+        if (profile) next[key] = profile.id;
+        else delete next[key];
+      }
+      return { ...current, browserProjectDefaultProfileIds: next };
+    }).catch(() => {
+      toastManager.add({ type: "error", title: gt("Setting not saved") });
+    });
+  };
 
   const createProfile = (baseName: string) => {
     if (!settingsHydrated || importInFlightRef.current) return undefined;
@@ -1463,7 +1476,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
 
   const atProfileLimit = userProfiles.length >= BROWSER_PROFILE_MAX_COUNT;
 
-  return (
+  const profileList = (
     <SettingsRow
       {...searchableSetting("browser-profiles")}
       description={gt(
@@ -1580,7 +1593,11 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
                 )}
                 {isDefault ? (
                   <span className={cn("flex", profileWritesDisabled && "opacity-64")}>
-                    <Badge>{gt("Default", { $context: "default browser profile badge" })}</Badge>
+                    <Badge>
+                      {projectKeys
+                        ? gt("Project default")
+                        : gt("Default", { $context: "default browser profile badge" })}
+                    </Badge>
                   </span>
                 ) : null}
               </span>
@@ -1599,14 +1616,10 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
                 </MenuTrigger>
                 <MenuPopup align="end">
                   <MenuItem
-                    disabled={!settingsHydrated || isDefault || defaultProfileReadOnly}
-                    onClick={() => {
-                      if (settingsHydrated) {
-                        updateDefaultProfile({ browserDefaultProfileId: profile.id });
-                      }
-                    }}
+                    disabled={defaultProfileDisabled || isDefault}
+                    onClick={() => setDefaultProfile(profile.id)}
                   >
-                    <T>Set as default</T>
+                    {projectKeys ? <T>Set as project default</T> : <T>Set as default</T>}
                   </MenuItem>
                   <MenuItem
                     disabled={!settingsHydrated || !removalAvailable}
@@ -1766,6 +1779,19 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
       ) : null}
     </SettingsRow>
   );
+  return (
+    <>
+      {projectKeys ? (
+        <ProjectDefaultBrowserProfileSetting
+          profiles={listedProfiles}
+          value={projectDefaultId}
+          disabled={defaultProfileDisabled}
+          onValueChange={setDefaultProfile}
+        />
+      ) : null}
+      {profileList}
+    </>
+  );
 }
 
 export function BrowserSettingsPanel() {
@@ -1781,7 +1807,6 @@ export function BrowserSettingsPanel() {
       </SettingsSection>
       <SettingsSection id="browser" title={gt("Browsing")}>
         <SettingsUnavailableGroup message={desktopOnlyMessage}>
-          <ProjectDefaultBrowserProfileSetting />
           <BrowserProfilesSetting disabled={desktopOnly} />
           <BrowserLinkTargetSetting disabled={desktopOnly} />
           <BrowserAutoShowFloatingPreviewSetting disabled={desktopOnly} />

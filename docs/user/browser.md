@@ -14,7 +14,7 @@ T3 Code includes a built-in preview browser beside your conversation so you and 
 Configure defaults in **Settings → Browser**:
 
 - **Browser profiles**: Maintain separate cookie/storage profiles and set a **Default browser profile**. Desktop users can copy signed-in cookies from Chrome, Safari, Firefox, Zen, or Helium ([Import browser sessions](./browser-import.md)).
-- Select a project at the top of Browser settings. **Project default browser profile** sets the profile for new tabs in that project. Select **Use device default** to inherit the device's profile. Open tabs keep their profile.
+- Select a project at the top of Browser settings. Choose a profile under **Project default browser profile**, or choose **Set as project default** from that profile's menu. Select **Use device default** to inherit the device's profile. The choice applies to new tabs.
 - **Viewport, zoom & appearance**: Set **Default browser viewport** (fill, freeform, or phone/tablet presets with portrait/landscape rotation), **Default browser zoom**, and **Default browser appearance** (system/light/dark).
 - **Links & search**: Configure **Open links in** and **Search engine**.
 

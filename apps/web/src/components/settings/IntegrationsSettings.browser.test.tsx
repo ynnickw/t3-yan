@@ -124,10 +124,14 @@ it.each([
     scope: "a checkout",
     search: { project: group!.projectKey, checkout: group!.memberProjects[0]!.physicalProjectKey },
   },
-])("shows device preferences read-only for $scope", async ({ search }) => {
+])("sets the browser profile from the menu for $scope", async ({ search }) => {
   await ensureClientSettingsHydrated();
   await persistClientSettingsPatch(
-    { browserProfiles: [{ id: "work", name: "Work", kind: "persistent" }] },
+    {
+      browserProfiles: [{ id: "work", name: "Work", kind: "persistent" }],
+      browserDefaultProfileId: "default",
+      browserProjectDefaultProfileIds: {},
+    },
     async () => {},
   );
   await using screen = await render(
@@ -143,12 +147,22 @@ it.each([
   expect(isInert(screen.getByRole("switch", { name: "Agent browser access" }).element())).toBe(
     false,
   );
-  // Profiles save for this device in every scope, but the default profile is a device preference.
   await expect.element(screen.getByRole("button", { name: "Add profile" })).toBeEnabled();
   await userEvent.click(screen.getByRole("button", { name: "Work options" }));
+  const action = page.getByRole("menuitem", { name: "Set as project default" });
+  await expect.element(action).toBeEnabled();
+  await userEvent.click(action);
   await expect
-    .element(page.getByRole("menuitem", { name: "Set as default" }))
-    .toHaveAttribute("aria-disabled", "true");
+    .element(screen.getByRole("combobox", { name: "Project default browser profile" }))
+    .toHaveTextContent("Work");
+  await expect.element(screen.getByText("Project default", { exact: true })).toBeVisible();
+  expect(getClientSettings().browserProjectDefaultProfileIds).toEqual({
+    [scopedProjectKey(scopeProjectRef(environmentId, projects[0]!.id))]: "work",
+  });
+  expect(getClientSettings().browserDefaultProfileId).toBe("default");
+
+  await userEvent.click(screen.getByRole("button", { name: "Work options" }));
+  await expect.element(action).toHaveAttribute("aria-disabled", "true");
 });
 
 it("saves a typed default viewport size on Enter", async () => {

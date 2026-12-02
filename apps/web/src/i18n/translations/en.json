@@ -13040,5 +13040,7 @@
   "aba08cc2ffc9ee28": "Use device default",
   "3cbf60dcb41c838f": "Profile used for new browser tabs in this project on this device.",
   "ac8333a3d147d558": "Multiple values",
-  "ff0919ec1e51ac23": "Project default browser profile"
+  "ff0919ec1e51ac23": "Project default browser profile",
+  "f7d20782e2767848": "Project default",
+  "92cf47e777fd26bd": "Set as project default"
 }
