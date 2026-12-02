@@ -4,7 +4,7 @@
 
 **T3 YaN is an unofficial macOS fork of [T3 Code](https://github.com/pingdotgg/t3code).** It is independently maintained and unaffiliated with T3 Tools, Inc.
 
-YaN adds scoped [Proton Pass sign-in](./docs/user/browser-proton-pass.md) to the built-in browser. It uses the local Proton Pass CLI and asks for approval before submitting a matching login.
+YaN adds [Proton Pass sign-in](./docs/user/browser-proton-pass.md) to the built-in browser. When you ask it to sign in, it uses the local Proton Pass CLI to match the site against saved logins.
 
 ## Build for macOS
 

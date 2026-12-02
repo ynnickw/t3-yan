@@ -6,16 +6,17 @@ import * as Schema from "effect/Schema";
 import { ChildProcess } from "effect/process";
 import type { CDPSession } from "playwright-core";
 
-const PassItemReference = Schema.String.check(
-  Schema.isPattern(/^pass:\/\/[\w-]+={0,2}\/[\w-]+={0,2}$/u),
-);
+const PassId = Schema.String.check(Schema.isPattern(/^[\w-]+={0,2}$/u));
 
-export const ApprovedLogins = Schema.fromJsonString(
-  Schema.Array(
+const decodeVaults = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({ vaults: Schema.Array(Schema.Struct({ share_id: PassId })) }),
+  ),
+);
+const decodeItems = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
     Schema.Struct({
-      origin: Schema.String,
-      profileId: Schema.String,
-      item: PassItemReference,
+      items: Schema.Array(Schema.Struct({ id: PassId, share_id: PassId, title: Schema.String })),
     }),
   ),
 );
@@ -30,6 +31,7 @@ const LoginItem = Schema.fromJsonString(
             email: Schema.String,
             username: Schema.String,
             password: Schema.String,
+            urls: Schema.optionalKey(Schema.Array(Schema.String)),
           }),
         }),
       }),
@@ -51,9 +53,9 @@ export const approvedOrigin = (url: string) => {
   return undefined;
 };
 
-export const read = Effect.fn("ProtonPassLogin.read")(function* (item: string, timeoutMs: number) {
+const readCli = Effect.fn("ProtonPassLogin.readCli")(function* (args: ReadonlyArray<string>) {
   const binary = "pass-cli";
-  const command = yield* resolveSpawnCommand(binary, ["item", "view", item, "--output", "json"]);
+  const command = yield* resolveSpawnCommand(binary, [...args, "--output", "json"]);
   const result = yield* spawnAndCollect(
     binary,
     ChildProcess.make(command.command, command.args, {
@@ -62,18 +64,93 @@ export const read = Effect.fn("ProtonPassLogin.read")(function* (item: string, t
       env: { PROTON_PASS_AGENT_REASON: "Fill an approved T3 browser login" },
     }),
     { maxStdoutBytes: 256 * 1024 },
-  ).pipe(Effect.timeoutOption(timeoutMs));
-  if (Option.isNone(result) || result.value.code !== 0) return undefined;
-  const decoded = decodeLoginItem(result.value.stdout);
+  );
+  return result.code === 0 ? result.stdout : undefined;
+});
+
+const savedOrigin = (url: string) => approvedOrigin(url.includes("://") ? url : `https://${url}`);
+
+const read = Effect.fn("ProtonPassLogin.read")(function* (item: string, origin: string) {
+  const output = yield* readCli(["item", "view", item]);
+  const decoded = decodeLoginItem(output);
   if (Option.isNone(decoded) || decoded.value.item.state.toLowerCase() !== "active") {
     return undefined;
   }
   const login = decoded.value.item.content.content.Login;
-  if (!login.password) return undefined;
+  if (!login.password || !login.urls?.some((url) => savedOrigin(url) === origin)) return undefined;
   return { email: login.email, username: login.username, password: login.password };
 });
 
 type Login = NonNullable<Effect.Success<ReturnType<typeof read>>>;
+
+type LookupResult =
+  | { readonly kind: "found"; readonly login: Login }
+  | { readonly kind: "unavailable" | "missing" | "ambiguous" | "timeout" };
+
+export const find = Effect.fn("ProtonPassLogin.find")(function* (
+  origin: string,
+  itemTitle: string | undefined,
+  timeoutMs: number,
+) {
+  const result = yield* Effect.gen(function* () {
+    const vaults = decodeVaults(yield* readCli(["vault", "list"]));
+    if (Option.isNone(vaults)) return { kind: "unavailable" } as const;
+    const lists = yield* Effect.forEach(
+      vaults.value.vaults,
+      (vault) =>
+        Effect.map(
+          readCli([
+            "item",
+            "list",
+            "--share-id",
+            vault.share_id,
+            "--filter-type",
+            "login",
+            "--filter-state",
+            "active",
+          ]),
+          decodeItems,
+        ),
+      { concurrency: 4 },
+    );
+    const items = lists.flatMap((list) => (Option.isSome(list) ? list.value.items : []));
+    if (lists.some(Option.isNone)) return { kind: "unavailable" } as const;
+
+    const labels = new URL(origin).hostname
+      .split(".")
+      .slice(0, -1)
+      .filter((label) => label.length >= 4);
+    const candidates = itemTitle
+      ? items.filter((item) => item.title.toLowerCase() === itemTitle.trim().toLowerCase())
+      : items.filter((item) => labels.some((label) => item.title.toLowerCase().includes(label)));
+    const matchingItems = (entries: typeof items) =>
+      Effect.filter(
+        entries,
+        (item) =>
+          Effect.map(
+            readCli(["item", "view", `pass://${item.share_id}/${item.id}/urls`]),
+            (urls) =>
+              urls?.split(/[,\r\n]+/u).some((url) => savedOrigin(url.trim()) === origin) ?? false,
+          ),
+        { concurrency: 12 },
+      );
+
+    let matches = yield* matchingItems(candidates);
+    if (matches.length === 0 && !itemTitle) {
+      const checked = new Set(candidates);
+      matches = yield* matchingItems(items.filter((item) => !checked.has(item)));
+    }
+    if (matches.length > 1) return { kind: "ambiguous" } as const;
+    const match = matches[0];
+    if (!match) return { kind: "missing" } as const;
+    const login = yield* read(`pass://${match.share_id}/${match.id}`, origin);
+    return login ? ({ kind: "found", login } as const) : ({ kind: "unavailable" } as const);
+  }).pipe(
+    Effect.timeoutOption(timeoutMs),
+    Effect.orElseSucceed(() => Option.some<LookupResult>({ kind: "unavailable" })),
+  );
+  return Option.getOrElse(result, (): LookupResult => ({ kind: "timeout" }));
+});
 type SubmitResult = "submitted" | "siteChanged" | "unsupportedForm" | "rejected";
 
 const SUBMIT_FORM_SCRIPT = `async ({ origin, login, timeoutMs }) => {

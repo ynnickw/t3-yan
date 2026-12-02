@@ -1,25 +1,7 @@
 # Proton Pass sign-in in T3 YaN
 
-Launch the fork with its own state directory from the checkout.
+Sign in to the Proton Pass CLI on the Mac running YaN. Save a website in the Proton Pass login, then ask YaN to sign in to that site in its built-in browser.
 
-```sh
-pnpm exec vp run dev:desktop --home-dir "$PWD/.t3/proton-pass-fork" --no-seed
-```
+YaN checks the exact website origin, including its scheme and port. If prompted, provide the item title from Proton Pass to pick your account. Passwords stay out of the tool response.
 
-The Mac that runs T3 needs an authenticated `pass-cli` session. To approve a login, create `.t3/proton-pass-fork/userdata/proton-pass-logins.json` in the checkout with the website's exact sign-in origin, a T3 browser profile ID, and the item reference from Proton Pass.
-
-```json
-[
-  {
-    "origin": "https://login.example.com",
-    "profileId": "default",
-    "item": "pass://SHARE_ID/ITEM_ID"
-  }
-]
-```
-
-Use `pass-cli vault list --output json` and `pass-cli item list --share-id SHARE_ID --filter-type login --filter-state active --output json` to find the IDs. The file contains references only. Edit or remove an entry to revoke approval.
-
-Ask the agent to open the sign-in page in a fresh browser tab and use Proton Pass. T3 supports a single visible password input in a standard, same-origin POST form. After submission, the agent can navigate to the protected page to confirm the session or continue with a separate verification step. Sites that use custom sign-in scripts may need manual sign-in.
-
-Approvals cover browser autofill. An agent with local shell access has the permissions of its execution environment. Proton Pass supports separate CLI sessions with access restricted to selected items.
+T3 supports a single visible password input in a standard form that submits to the same origin. A site may still require a verification code, passkey, or manual sign-in.

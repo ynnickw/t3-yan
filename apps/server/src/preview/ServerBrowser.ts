@@ -543,7 +543,6 @@ const READ_OPERATIONS: ReadonlySet<PreviewAutomationRequest["operation"]> = new 
   "waitFor",
 ]);
 
-const decodeApprovedLogins = Schema.decodeUnknownOption(ProtonPassLogin.ApprovedLogins);
 const loginError = (message: string) =>
   new ServerBrowserPage.ServerBrowserOperationError({
     tag: "PreviewAutomationExecutionError",
@@ -714,7 +713,6 @@ const make = Effect.gen(function* () {
   ]);
   const agentScope = yield* AgentScope;
   const launchersDir = NodePath.join(config.stateDir, "server-browser", "launchers");
-  const approvedLoginsFile = NodePath.join(config.stateDir, "proton-pass-logins.json");
 
   const tabs = new Map<string, ServerTab>();
   const pendingTabs = new Map<
@@ -2942,6 +2940,7 @@ const make = Effect.gen(function* () {
   const signInWithProtonPass = async (
     tab: ServerTab,
     agentSessionId: string | undefined,
+    itemTitle: string | undefined,
     deadlineMs: number,
   ) => {
     if (host.platform !== "darwin") throw loginError("Proton Pass autofill is available on macOS.");
@@ -2957,35 +2956,25 @@ const make = Effect.gen(function* () {
       throw loginError("Stop the browser recording before requesting Proton Pass sign-in.");
     }
     const origin = ProtonPassLogin.approvedOrigin(tab.page.url());
-    if (!origin) throw loginError("Open the approved sign-in site over HTTPS first.");
-    const profileId = tab.profileId ?? DEFAULT_BROWSER_PROFILE_ID;
+    if (!origin) throw loginError("Open the sign-in site over HTTPS first.");
     const generation = tab.control.generation;
     const remaining = () => Math.floor(deadlineMs - performance.now());
     tab.protonPassLoginActive = true;
     try {
-      const configText = await NodeFSP.readFile(approvedLoginsFile, "utf8").catch(() => "");
-      const entries =
-        configText.length <= 64 * 1024 ? decodeApprovedLogins(configText) : Option.none();
-      const matches = Option.isSome(entries)
-        ? entries.value.filter((entry) => entry.origin === origin && entry.profileId === profileId)
-        : [];
-      const entry = matches[0];
-      if (matches.length !== 1 || !entry) {
-        throw loginError(
-          "Exactly one Proton Pass item must be approved for this site and browser profile in proton-pass-logins.json.",
-        );
-      }
       const lookupTimeout = remaining() - 3000;
       if (lookupTimeout <= 0)
         throw loginError("Proton Pass sign-in ran out of time before lookup.");
-      const credential = await Effect.runPromiseWith(launchServices)(
-        ProtonPassLogin.read(entry.item, lookupTimeout).pipe(Effect.orElseSucceed(() => undefined)),
+      const match = await Effect.runPromiseWith(launchServices)(
+        ProtonPassLogin.find(origin, itemTitle, lookupTimeout),
       );
-      if (!credential) {
-        throw loginError(
-          "Proton Pass could not read the approved login. Check the item and CLI session.",
-        );
-      }
+      if (match.kind === "missing")
+        throw loginError("No Proton Pass login has this exact site saved.");
+      if (match.kind === "ambiguous")
+        throw loginError("Multiple logins match this site. Specify the Proton Pass item title.");
+      if (match.kind === "timeout")
+        throw loginError("Proton Pass lookup timed out. Try the exact item title.");
+      if (match.kind !== "found")
+        throw loginError("Proton Pass could not read a login. Check the CLI session.");
       const result = await withScreencastsPaused(tab, async () => {
         if (
           tab.closing ||
@@ -2997,7 +2986,7 @@ const make = Effect.gen(function* () {
         }
         const timeLeft = remaining();
         if (timeLeft <= 0) return "rejected";
-        return ProtonPassLogin.submit(tab.cdp, origin, credential, timeLeft).catch(
+        return ProtonPassLogin.submit(tab.cdp, origin, match.login, timeLeft).catch(
           () => "rejected" as const,
         );
       });
@@ -3163,8 +3152,15 @@ const make = Effect.gen(function* () {
         };
         return recordAction(tab, "type", () => ServerBrowserPage.type(tab.page, typeInput));
       }
-      case "protonPassLogin":
-        return signInWithProtonPass(tab, request.agentSessionId, deadlineMs);
+      case "protonPassLogin": {
+        const title = (input as { itemTitle?: unknown }).itemTitle;
+        return signInWithProtonPass(
+          tab,
+          request.agentSessionId,
+          typeof title === "string" && title.trim() ? title : undefined,
+          deadlineMs,
+        );
+      }
       case "press":
         return recordAction(tab, "press", () =>
           ServerBrowserPage.press(tab.page, input as PreviewAutomationPressInput),

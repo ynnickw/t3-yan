@@ -6,7 +6,7 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vite-plus/test";
 
-import { approvedOrigin, read, submit } from "./ProtonPassLogin.ts";
+import { approvedOrigin, find, submit } from "./ProtonPassLogin.ts";
 
 const origin = "https://sign-in.example.test";
 const login = {
@@ -39,28 +39,44 @@ afterAll(async () => {
   await browser?.close();
 });
 
-it.effect(
-  "reads one CLI login using the Mac's authenticated session and leaves other fields behind",
-  () =>
-    Effect.gen(function* () {
-      const reference = "pass://fixture-share/fixture-item";
-      const makeOutput = (state: string) =>
-        JSON.stringify({
-          item: {
-            state,
-            content: { content: { Login: { ...login, totp_uri: "not-for-the-browser" } } },
+it.effect("matches saved URLs before reading a password and checks them again on read", () =>
+  Effect.gen(function* () {
+    const reference = "pass://fixture-share/fixture-item";
+    const makeOutput = (savedUrl: string) =>
+      JSON.stringify({
+        item: {
+          state: "Active",
+          content: {
+            content: { Login: { ...login, urls: [savedUrl], totp_uri: "not-for-the-browser" } },
           },
-        });
-      const readItem = (state: string) =>
+        },
+      });
+    const findItem = (metadataUrl: string, savedUrl: string) => {
+      const reads: string[] = [];
+      return Effect.map(
         Effect.provideService(
-          read(reference, 3000),
+          find(origin, undefined, 3000),
           ChildProcessSpawner.ChildProcessSpawner,
           ChildProcessSpawner.make((command) =>
             Effect.sync(() => {
               if (!ChildProcess.isStandardCommand(command))
                 throw new Error("Expected a direct CLI call");
               expect(command.command).toBe("pass-cli");
-              expect(command.args).toEqual(["item", "view", reference, "--output", "json"]);
+              const args = command.args;
+              let stdout: string;
+              if (args[0] === "vault") {
+                stdout = JSON.stringify({ vaults: [{ share_id: "fixture-share" }] });
+              } else if (args[1] === "list") {
+                stdout = JSON.stringify({
+                  items: [{ share_id: "fixture-share", id: "fixture-item", title: "Sign-in" }],
+                });
+              } else if (args[2] === reference + "/urls") {
+                stdout = metadataUrl;
+              } else {
+                expect(args).toEqual(["item", "view", reference, "--output", "json"]);
+                reads.push(reference);
+                stdout = makeOutput(savedUrl);
+              }
               expect(command.options.extendEnv).toBe(true);
               expect(command.options.shell).toBe(false);
               return ChildProcessSpawner.makeHandle({
@@ -70,7 +86,7 @@ it.effect(
                 kill: () => Effect.void,
                 unref: Effect.succeed(Effect.void),
                 stdin: Sink.drain,
-                stdout: Stream.make(new TextEncoder().encode(makeOutput(state))),
+                stdout: Stream.make(new TextEncoder().encode(stdout)),
                 stderr: Stream.empty,
                 all: Stream.empty,
                 getInputFd: () => Sink.drain,
@@ -78,10 +94,23 @@ it.effect(
               });
             }),
           ),
-        );
-      expect(yield* readItem("Active")).toEqual(login);
-      expect(yield* readItem("Trashed")).toBeUndefined();
-    }),
+        ),
+        (result) => ({ result, reads }),
+      );
+    };
+    expect(yield* findItem(origin + "/login", origin)).toEqual({
+      result: { kind: "found", login },
+      reads: [reference],
+    });
+    expect(yield* findItem("https://other.example.test", origin)).toEqual({
+      result: { kind: "missing" },
+      reads: [],
+    });
+    expect(yield* findItem(origin, "https://other.example.test")).toEqual({
+      result: { kind: "unavailable" },
+      reads: [reference],
+    });
+  }),
 );
 
 it("submits a same-origin form with its CSRF field, clears the inputs and keeps the session", async () => {

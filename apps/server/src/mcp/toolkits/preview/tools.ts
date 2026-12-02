@@ -183,8 +183,11 @@ const PreviewActTool = browserTool(
 const PreviewProtonPassLoginTool = browserTool(
   Tool.make("preview_proton_pass_login", {
     description:
-      "Sign in to the current page using the Proton Pass item approved for this browser profile and exact site by the Mac owner. Use a fresh agent-owned tab and a standard same-origin password form. Pass the tabId. The tool submits the login and reports only its status. Check the page for any remaining sign-in steps.",
-    parameters: Schema.Struct({ tabId: PreviewTabId }),
+      "Use Proton Pass when the user asks to sign in. Open a fresh agent-owned tab with a same-origin POST password form, then pass tabId. Matches the exact saved site. Specify itemTitle only when the user picks a saved login. Check for remaining sign-in steps.",
+    parameters: Schema.Struct({
+      tabId: PreviewTabId,
+      itemTitle: Schema.optionalKey(Schema.String),
+    }),
     success: Schema.Struct({ submitted: Schema.Boolean, ...presentationFields }),
     failure: PreviewToolFailure,
     dependencies,

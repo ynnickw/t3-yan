@@ -248,7 +248,7 @@ const handlers = {
     ),
   ),
   preview_proton_pass_login: McpToolAccess.actsAsCaller((input) =>
-    invokeTargeted<{ submitted: boolean }>("protonPassLogin", input, 30_000),
+    invokeTargeted<{ submitted: boolean }>("protonPassLogin", input, 180_000),
   ),
   preview_evaluate: McpToolAccess.actsAsCaller(({ tabId, ...input }) =>
     invoke<unknown>("evaluate", input, undefined, tabId).pipe(
