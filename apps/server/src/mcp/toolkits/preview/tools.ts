@@ -20,6 +20,7 @@ import {
   PreviewAutomationStatus,
   PreviewAutomationTabTargetInput,
   PreviewAutomationWaitForInput,
+  PreviewTabId,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as FileSystem from "effect/FileSystem";
@@ -179,6 +180,17 @@ const PreviewActTool = browserTool(
   }).annotate(Tool.Title, "Act in preview page"),
 );
 
+const PreviewProtonPassLoginTool = browserTool(
+  Tool.make("preview_proton_pass_login", {
+    description:
+      "Sign in to the current page using the Proton Pass item approved for this browser profile and exact site by the Mac owner. Use a fresh agent-owned tab and a standard same-origin password form. Pass the tabId. The tool submits the login and reports only its status. Check the page for any remaining sign-in steps.",
+    parameters: Schema.Struct({ tabId: PreviewTabId }),
+    success: Schema.Struct({ submitted: Schema.Boolean, ...presentationFields }),
+    failure: PreviewToolFailure,
+    dependencies,
+  }).annotate(Tool.Title, "Sign in with Proton Pass"),
+);
+
 /** Wrap non-objects: MCP requires object structuredContent, and Claude Code rejects invalid results entirely. */
 export const PreviewEvaluateResult = Schema.Struct({
   ...presentationFields,
@@ -239,6 +251,7 @@ export const PreviewToolkit = Toolkit.make(
   PreviewSetAppearanceTool,
   PreviewSnapshotTool,
   PreviewActTool,
+  PreviewProtonPassLoginTool,
   PreviewEvaluateTool,
   PreviewWaitForTool,
   PreviewRecordingStartTool,
@@ -253,6 +266,7 @@ export const PreviewStandardToolkit = Toolkit.make(
   PreviewResizeTool,
   PreviewSetAppearanceTool,
   PreviewActTool,
+  PreviewProtonPassLoginTool,
   PreviewEvaluateTool,
   PreviewWaitForTool,
   PreviewRecordingStartTool,

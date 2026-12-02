@@ -91,6 +91,7 @@ import * as PreviewAutomationBroker from "../mcp/PreviewAutomationBroker.ts";
 import * as DesktopBrowserChannel from "./DesktopBrowserChannel.ts";
 import * as PreviewAgentActivity from "./PreviewAgentActivity.ts";
 import * as PreviewManager from "./Manager.ts";
+import * as ProtonPassLogin from "./ProtonPassLogin.ts";
 import * as ServerBrowserPage from "./ServerBrowserPage.ts";
 import * as PreviewBrowser from "./PreviewBrowser.ts";
 import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
@@ -464,6 +465,8 @@ interface ServerTab {
   readonly actionTimeline: Array<PreviewAutomationActionEvent>;
   readonly control: SessionControl;
   agentOperating: boolean;
+  hasEvaluatedScript: boolean;
+  protonPassLoginActive: boolean;
   fileChooserIntercepted: boolean;
   readonly onFileChooser: (chooser: FileChooser) => void;
 
@@ -539,6 +542,13 @@ const READ_OPERATIONS: ReadonlySet<PreviewAutomationRequest["operation"]> = new 
   "snapshot",
   "waitFor",
 ]);
+
+const decodeApprovedLogins = Schema.decodeUnknownOption(ProtonPassLogin.ApprovedLogins);
+const loginError = (message: string) =>
+  new ServerBrowserPage.ServerBrowserOperationError({
+    tag: "PreviewAutomationExecutionError",
+    message,
+  });
 
 const AGENT_TAB_LIMIT = 8;
 const SERVER_TAB_LIMIT = 32;
@@ -704,6 +714,7 @@ const make = Effect.gen(function* () {
   ]);
   const agentScope = yield* AgentScope;
   const launchersDir = NodePath.join(config.stateDir, "server-browser", "launchers");
+  const approvedLoginsFile = NodePath.join(config.stateDir, "proton-pass-logins.json");
 
   const tabs = new Map<string, ServerTab>();
   const pendingTabs = new Map<
@@ -1279,6 +1290,8 @@ const make = Effect.gen(function* () {
       actionTimeline: [],
       control,
       agentOperating: false,
+      hasEvaluatedScript: false,
+      protonPassLoginActive: false,
       fileChooserIntercepted: false,
       onFileChooser: (chooser) => {
         pendingFileChooserOffer = pendingFileChooserOffer
@@ -1427,14 +1440,16 @@ const make = Effect.gen(function* () {
     if (adopted) for (const frame of page.frames()) void recordFrameCopies(tab, frame);
     page.on("requestfailed", (request) => {
       const errorText = request.failure()?.errorText ?? "";
-      pushBounded(tab.networkEntries, {
-        url: ServerBrowserPage.withoutDataPayload(request.url()),
-        method: request.method(),
-        status: null,
-        failed: true,
-        errorText,
-        timestamp: new Date().toISOString(),
-      });
+      if (!tab.protonPassLoginActive) {
+        pushBounded(tab.networkEntries, {
+          url: ServerBrowserPage.withoutDataPayload(request.url()),
+          method: request.method(),
+          status: null,
+          failed: true,
+          errorText,
+          timestamp: new Date().toISOString(),
+        });
+      }
       if (!isMainNavigation(request)) return;
       // Newer navigations own status; untracked initial popup requests yield to any tracked navigation.
       const generation = navigationGenerations.get(request) ?? 0;
@@ -1466,6 +1481,7 @@ const make = Effect.gen(function* () {
       report(tab, { _tag: "LoadFailed", url, title: "", code, description });
     });
     page.on("response", (response) => {
+      if (tab.protonPassLoginActive) return;
       pushBounded(tab.networkEntries, {
         url: ServerBrowserPage.withoutDataPayload(response.url()),
         method: response.request().method(),
@@ -1475,6 +1491,7 @@ const make = Effect.gen(function* () {
       });
     });
     page.on("console", (message) => {
+      if (tab.protonPassLoginActive) return;
       pushBounded(tab.consoleEntries, {
         level: message.type(),
         text: ServerBrowserPage.consoleText(message).slice(0, 2_000),
@@ -2853,6 +2870,9 @@ const make = Effect.gen(function* () {
       }
     }
     const tab = await requireTab(request);
+    if (tab.protonPassLoginActive && request.operation !== "close") {
+      throw loginError("A Proton Pass sign-in is in progress on this tab.");
+    }
     // Closing must unblock an action waiting on a dialog, without queueing behind it.
     if (request.operation === "close") {
       if (tab.control.agentId === null)
@@ -2917,6 +2937,83 @@ const make = Effect.gen(function* () {
       },
       deadlineMs,
     );
+  };
+
+  const signInWithProtonPass = async (
+    tab: ServerTab,
+    agentSessionId: string | undefined,
+    deadlineMs: number,
+  ) => {
+    if (host.platform !== "darwin") throw loginError("Proton Pass autofill is available on macOS.");
+    if (
+      !agentSessionId ||
+      tab.control.agentId !== agentSessionId ||
+      tab.hasEvaluatedScript ||
+      tab.openerTabId !== undefined
+    ) {
+      throw loginError("Open a fresh agent-owned tab before requesting Proton Pass sign-in.");
+    }
+    if (tab.recording || tab.recordingStart) {
+      throw loginError("Stop the browser recording before requesting Proton Pass sign-in.");
+    }
+    const origin = ProtonPassLogin.approvedOrigin(tab.page.url());
+    if (!origin) throw loginError("Open the approved sign-in site over HTTPS first.");
+    const profileId = tab.profileId ?? DEFAULT_BROWSER_PROFILE_ID;
+    const generation = tab.control.generation;
+    const remaining = () => Math.floor(deadlineMs - performance.now());
+    tab.protonPassLoginActive = true;
+    try {
+      const configText = await NodeFSP.readFile(approvedLoginsFile, "utf8").catch(() => "");
+      const entries =
+        configText.length <= 64 * 1024 ? decodeApprovedLogins(configText) : Option.none();
+      const matches = Option.isSome(entries)
+        ? entries.value.filter((entry) => entry.origin === origin && entry.profileId === profileId)
+        : [];
+      const entry = matches[0];
+      if (matches.length !== 1 || !entry) {
+        throw loginError(
+          "Exactly one Proton Pass item must be approved for this site and browser profile in proton-pass-logins.json.",
+        );
+      }
+      const lookupTimeout = remaining() - 3000;
+      if (lookupTimeout <= 0)
+        throw loginError("Proton Pass sign-in ran out of time before lookup.");
+      const credential = await Effect.runPromiseWith(launchServices)(
+        ProtonPassLogin.read(entry.item, lookupTimeout).pipe(Effect.orElseSucceed(() => undefined)),
+      );
+      if (!credential) {
+        throw loginError(
+          "Proton Pass could not read the approved login. Check the item and CLI session.",
+        );
+      }
+      const result = await withScreencastsPaused(tab, async () => {
+        if (
+          tab.closing ||
+          tab.dialog ||
+          tab.control.generation !== generation ||
+          ProtonPassLogin.approvedOrigin(tab.page.url()) !== origin
+        ) {
+          return "siteChanged";
+        }
+        const timeLeft = remaining();
+        if (timeLeft <= 0) return "rejected";
+        return ProtonPassLogin.submit(tab.cdp, origin, credential, timeLeft).catch(
+          () => "rejected" as const,
+        );
+      });
+      if (result === "siteChanged") {
+        throw loginError("The sign-in site or tab control changed before autofill.");
+      }
+      if (result === "unsupportedForm") {
+        throw loginError(
+          "The page needs a single visible password field in a same-origin POST form.",
+        );
+      }
+      if (result !== "submitted") throw loginError("The site did not accept the login submission.");
+      return { submitted: true };
+    } finally {
+      tab.protonPassLoginActive = false;
+    }
   };
 
   const executeTabOperation = async (
@@ -3066,6 +3163,8 @@ const make = Effect.gen(function* () {
         };
         return recordAction(tab, "type", () => ServerBrowserPage.type(tab.page, typeInput));
       }
+      case "protonPassLogin":
+        return signInWithProtonPass(tab, request.agentSessionId, deadlineMs);
       case "press":
         return recordAction(tab, "press", () =>
           ServerBrowserPage.press(tab.page, input as PreviewAutomationPressInput),
@@ -3075,6 +3174,7 @@ const make = Effect.gen(function* () {
           ServerBrowserPage.scroll(tab.page, input as PreviewAutomationScrollInput),
         );
       case "evaluate":
+        tab.hasEvaluatedScript = true;
         return ServerBrowserPage.evaluate(
           tab.cdp,
           input as PreviewAutomationEvaluateInput,
