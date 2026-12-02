@@ -13020,5 +13020,12 @@
     " de plus dans Éléments associés"
   ],
   "83ec4fa9703cff29": "Terminal pleine largeur",
-  "0ab7b89099422ccc": "Place le terminal sous la discussion et le panneau droit ancré."
+  "0ab7b89099422ccc": "Place le terminal sous la discussion et le panneau droit ancré.",
+  "6891bf8befa806c8": "Déplacer vers le volet supérieur",
+  "714c36b0049260e6": "Déplacer vers le volet inférieur",
+  "6ce618c45d31c749": "Volet supérieur de l’espace de travail",
+  "2c81a1910a5c5eae": "Volet inférieur de l’espace de travail",
+  "0e73bbe26d4c1731": "Réunir les volets de droite",
+  "8a058ad7a4df70bf": "Diviser le panneau de droite",
+  "8eba15065333bde2": "Redimensionner les volets"
 }

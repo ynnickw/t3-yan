@@ -1611,7 +1611,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
             // DOM focus in the renderer cannot by itself release the guest's native keyboard focus.
             host.focus();
           }
-          host.send(MENU_ACTION_CHANNEL, forwarded.command);
+          host.send(MENU_ACTION_CHANNEL, forwarded.command, tabId);
         }
         return;
       }
@@ -1632,7 +1632,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       if (Option.isNone(keys)) return;
       const forwarded = findForwardedShortcut(keys.value);
       if (!forwarded || !PAGE_FIRST_FORWARDED_COMMANDS.has(forwarded.command)) return;
-      host.send(MENU_ACTION_CHANNEL, forwarded.command);
+      host.send(MENU_ACTION_CHANNEL, forwarded.command, tabId);
     };
     yield* Scope.addFinalizer(
       scope,

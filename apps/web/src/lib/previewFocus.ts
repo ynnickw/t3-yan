@@ -18,6 +18,6 @@ export function isBrowserSurfaceFocused(): boolean {
   if (!(activeElement instanceof HTMLElement) || !activeElement.isConnected) return false;
   if (activeElement.tagName.toLowerCase() === "webview") return true;
   if (activeElement.closest("[data-browser-surface-overlay]")) return true;
-  const panel = activeElement.closest("[data-preview-panel-mode]");
+  const panel = activeElement.closest("[data-right-panel-pane], [data-preview-panel-mode]");
   return panel?.querySelector("[data-preview-view]") != null;
 }

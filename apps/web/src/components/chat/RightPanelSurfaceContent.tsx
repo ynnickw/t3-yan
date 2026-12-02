@@ -100,6 +100,7 @@ export function RightPanelSurfaceContent(props: {
             tabId={surface.resourceId}
             configuredUrls={props.configuredPreviewUrls}
             visible={visible}
+            shortcutsEnabled={props.activeSurfaceId === surface.id}
             onSendAnnotation={props.onSendAnnotation}
           />
         </Suspense>
@@ -249,7 +250,7 @@ export function RightPanelSurfaceContent(props: {
           key={surface.id}
           panelRef={threadRef}
           surface={surface}
-          visible={visible && props.activeSurfaceId === surface.id}
+          visible={visible}
         />
       );
     case "device":
@@ -287,7 +288,7 @@ export function RightPanelSurfaceContent(props: {
             composerDraftTarget={props.composerDraftTarget}
             keybindings={props.keybindings}
             availableEditors={files.availableEditors}
-            openInShortcutEnabled={visible}
+            openInShortcutEnabled={visible && props.activeSurfaceId === surface.id}
             relativePath={surface.kind === "file" ? surface.relativePath : null}
             {...(attachment ? { attachment } : {})}
             revealLine={surface.kind === "file" ? (surface.revealLine ?? null) : null}

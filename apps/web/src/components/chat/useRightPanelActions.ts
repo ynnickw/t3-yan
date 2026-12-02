@@ -21,6 +21,7 @@ import { useDiffPanelStore } from "../../diffPanelStore";
 import { type ThreadPanelPresentation } from "../../rightPanelLayout";
 import {
   selectThreadPanelOpen,
+  type RightPanelPane,
   type RightPanelSurface,
   useRightPanelStore,
 } from "../../rightPanelStore";
@@ -113,11 +114,16 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     }
   };
   const onToggleDiffStable = useStableCallback(onToggleDiff);
-  const createBrowserSurface = (profileId?: string, duplicateFrom?: PreviewSessionSnapshot) => {
+  const createBrowserSurface = (
+    profileId?: string,
+    duplicateFrom?: PreviewSessionSnapshot,
+    pane?: RightPanelPane,
+  ) => {
     if (!activeThreadRef || !canOperatePreview) return;
     void addBrowserSurface({
       threadRef: activeThreadRef,
       openPreview,
+      pane,
       ...(profileId === undefined ? {} : { profileId }),
       ...(duplicateFrom === undefined ? {} : { duplicateFrom }),
     }).then((result) => {
@@ -141,10 +147,10 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   };
   const duplicateBrowserSurfaceStable = useStableCallback(duplicateBrowserSurface);
   const createBrowserSurfaceStable = useStableCallback(createBrowserSurface);
-  const addDiffSurface = () => {
+  const addDiffSurface = (pane?: RightPanelPane) => {
     if (!activeThreadRef || !isServerThread || !diffAvailable) return;
     useDiffPanelStore.getState().selectGitScope(activeThreadRef, "branch");
-    useRightPanelStore.getState().open(activeThreadRef, "diff");
+    useRightPanelStore.getState().open(activeThreadRef, "diff", pane);
     onDiffPanelOpen?.();
   };
   const addDiffSurfaceStable = useStableCallback(addDiffSurface);
@@ -152,23 +158,23 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     addDiffSurface();
   };
   const openChangesFromThreadPanelStable = useStableCallback(openChangesFromThreadPanel);
-  const addFilesSurface = () => {
+  const addFilesSurface = (pane?: RightPanelPane) => {
     if (!activeThreadRef || !activeProject) return;
-    useRightPanelStore.getState().open(activeThreadRef, "files");
+    useRightPanelStore.getState().open(activeThreadRef, "files", pane);
   };
   const addFilesSurfaceStable = useStableCallback(addFilesSurface);
-  const addPullRequestsSurface = () => {
+  const addPullRequestsSurface = (pane?: RightPanelPane) => {
     if (!activeThreadRef || !pullRequestsSurfaceAvailable) return;
-    useRightPanelStore.getState().open(activeThreadRef, "pull-requests");
+    useRightPanelStore.getState().open(activeThreadRef, "pull-requests", pane);
   };
   const addPullRequestsSurfaceStable = useStableCallback(addPullRequestsSurface);
-  const addDeviceSurface = () => {
+  const addDeviceSurface = (pane?: RightPanelPane) => {
     if (!activeThreadRef) return;
     if (!deviceState.onboardingCompleted || deviceState.hostStatus === "disabled") {
       openDeviceSetupDialog(scopedThreadKey(activeThreadRef));
       return;
     }
-    useRightPanelStore.getState().open(activeThreadRef, "device");
+    useRightPanelStore.getState().open(activeThreadRef, "device", pane);
   };
   const addDeviceSurfaceStable = useStableCallback(addDeviceSurface);
   const openFileSurface = (relativePath: string) => {
@@ -301,10 +307,10 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     });
   };
   const copyRightPanelFilePathStable = useStableCallback(copyRightPanelFilePath);
-  const addPullRequestSurface = () => {
+  const addPullRequestSurface = (pane?: RightPanelPane) => {
     if (!supportsPullRequests || activeThreadRef === null || pullRequestPanelTarget === null)
       return;
-    useRightPanelStore.getState().openPullRequest(activeThreadRef, pullRequestPanelTarget);
+    useRightPanelStore.getState().openPullRequest(activeThreadRef, pullRequestPanelTarget, pane);
   };
   const addPullRequestSurfaceStable = useStableCallback(addPullRequestSurface);
   const onOpenToolDiffStable = useStableCallback((target: ToolCallDiffTarget) => {

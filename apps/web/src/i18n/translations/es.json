@@ -13015,5 +13015,12 @@
     " más en Elementos vinculados"
   ],
   "83ec4fa9703cff29": "Terminal de ancho completo",
-  "0ab7b89099422ccc": "Coloca el terminal debajo del chat y del panel derecho anclado."
+  "0ab7b89099422ccc": "Coloca el terminal debajo del chat y del panel derecho anclado.",
+  "6891bf8befa806c8": "Mover al panel superior",
+  "714c36b0049260e6": "Mover al panel inferior",
+  "6ce618c45d31c749": "Panel superior del espacio de trabajo",
+  "2c81a1910a5c5eae": "Panel inferior del espacio de trabajo",
+  "0e73bbe26d4c1731": "Unir el panel derecho",
+  "8a058ad7a4df70bf": "Dividir el panel derecho",
+  "8eba15065333bde2": "Cambiar el tamaño de los paneles"
 }

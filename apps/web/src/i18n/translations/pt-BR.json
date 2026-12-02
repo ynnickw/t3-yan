@@ -13020,5 +13020,12 @@
     " mais em Itens vinculados"
   ],
   "83ec4fa9703cff29": "Terminal em largura total",
-  "0ab7b89099422ccc": "Posicione o terminal abaixo do chat e do painel direito encaixado."
+  "0ab7b89099422ccc": "Posicione o terminal abaixo do chat e do painel direito encaixado.",
+  "6891bf8befa806c8": "Mover para o painel superior",
+  "714c36b0049260e6": "Mover para o painel inferior",
+  "6ce618c45d31c749": "Painel superior da área de trabalho",
+  "2c81a1910a5c5eae": "Painel inferior da área de trabalho",
+  "0e73bbe26d4c1731": "Unir o painel direito",
+  "8a058ad7a4df70bf": "Dividir o painel direito",
+  "8eba15065333bde2": "Redimensionar os painéis"
 }

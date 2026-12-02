@@ -168,15 +168,20 @@ export function useRightPanelSurfaceClose(input: {
       },
     );
   });
-  const closeOtherSurfaces = useStableCallback((surface: RightPanelSurface) =>
-    closeSurfaces(surfaces.filter((entry) => entry.id !== surface.id)),
+  const closeOtherSurfaces = useStableCallback(
+    (surface: RightPanelSurface, group: readonly RightPanelSurface[] = surfaces) =>
+      closeSurfaces(group.filter((entry) => entry.id !== surface.id)),
   );
-  const closeSurfacesToRight = useStableCallback((surface: RightPanelSurface) => {
-    const surfaceIndex = surfaces.findIndex((entry) => entry.id === surface.id);
-    if (surfaceIndex < 0) return;
-    closeSurfaces(surfaces.slice(surfaceIndex + 1));
-  });
-  const closeAllSurfaces = useStableCallback(() => closeSurfaces(surfaces));
+  const closeSurfacesToRight = useStableCallback(
+    (surface: RightPanelSurface, group: readonly RightPanelSurface[] = surfaces) => {
+      const surfaceIndex = group.findIndex((entry) => entry.id === surface.id);
+      if (surfaceIndex < 0) return;
+      closeSurfaces(group.slice(surfaceIndex + 1));
+    },
+  );
+  const closeAllSurfaces = useStableCallback((group: readonly RightPanelSurface[] = surfaces) =>
+    closeSurfaces(group),
+  );
 
   return { closeSurface, closeOtherSurfaces, closeSurfacesToRight, closeAllSurfaces };
 }

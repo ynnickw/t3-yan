@@ -8,6 +8,16 @@ const FOCUS_BOUNDARY_SELECTOR =
 const FOCUSABLE_SELECTOR =
   'button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [contenteditable="true"], [tabindex]';
 
+const PANEL_SURFACE_SELECTOR =
+  '[data-right-panel-pane-focused="true"] [data-right-panel-surface-content]';
+
+function panelSurface(area: HTMLElement): HTMLElement | null {
+  return (
+    area.querySelector<HTMLElement>(PANEL_SURFACE_SELECTOR) ??
+    area.querySelector<HTMLElement>("[data-right-panel-surface-content]")
+  );
+}
+
 /** Props that make an element one stop in the F6 cycle; `order` sets its place in the cycle. */
 export function workspaceAreaProps(name: string, order: number, label?: string) {
   return {
@@ -145,8 +155,9 @@ export function createWorkspaceFocusController(doc: Document) {
     // A side chat's message input sits in its own area inside the panel. Opening the
     // panel focuses it, but F6 visits that area on its own, so it moves past it here.
     // A nested timeline stands in only for its own area, never ahead of that input.
+    const selectedPane = area.querySelector<HTMLElement>('[data-right-panel-pane-focused="true"]');
     const preferred = Array.from(
-      area.querySelectorAll<HTMLElement>(
+      (selectedPane ?? area).querySelectorAll<HTMLElement>(
         '[data-workspace-focus-default], [data-sidebar-row][aria-current="page"], [data-settings-section][aria-current="page"], .xterm-helper-textarea, [contenteditable="true"]',
       ),
     ).find((element) =>
@@ -171,7 +182,7 @@ export function createWorkspaceFocusController(doc: Document) {
                   element.textContent === previous.textContent)),
           )
         : undefined;
-    const surface = area.querySelector<HTMLElement>("[data-right-panel-surface-content]");
+    const surface = panelSurface(area);
     const surfaceControl = surface
       ? Array.from(surface.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).find(
           (element) => belongs(element) && element.tabIndex >= 0,
@@ -223,7 +234,7 @@ export function createWorkspaceFocusController(doc: Document) {
           areas.find((element) => element.dataset.workspaceArea === "panel"))
         : areas.find((element) => element.dataset.workspaceArea === name);
     if (!area) return false;
-    const surface = area.querySelector("[data-right-panel-surface-content]");
+    const surface = panelSurface(area);
     // A lazy surface's Suspense fallback is empty. Wait for its content instead
     // of claiming focus on the tab strip before the useful controls mount.
     if (surface && !surface.hasChildNodes()) return false;

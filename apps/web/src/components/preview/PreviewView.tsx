@@ -119,6 +119,7 @@ interface Props {
   tabId?: string | null;
   configuredUrls?: ReadonlyArray<string> | undefined;
   visible: boolean;
+  shortcutsEnabled?: boolean | undefined;
   onSendAnnotation?: (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
@@ -184,6 +185,7 @@ export function PreviewView({
   tabId: requestedTabId,
   configuredUrls,
   visible,
+  shortcutsEnabled = true,
   onSendAnnotation,
 }: Props) {
   const gt = useGT();
@@ -980,10 +982,13 @@ export function PreviewView({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to preview and desktop menu actions while the view is visible
   useEffect(() => {
     if (!visible) return;
-    const unsubscribeAction = subscribePreviewAction((action) => onPreviewAction(action));
+    const unsubscribeAction = shortcutsEnabled
+      ? subscribePreviewAction((action) => onPreviewAction(action))
+      : undefined;
     // A focused page swallows its own keydowns, so the desktop forwards these
     // shortcuts from the guest as menu actions instead.
-    const unsubscribeMenu = window.desktopBridge?.onMenuAction((action) => {
+    const unsubscribeMenu = window.desktopBridge?.onMenuAction((action, sourceTabId) => {
+      if (sourceTabId === undefined ? !shortcutsEnabled : sourceTabId !== runtimeTabId) return;
       if (action === "preview.focusUrl") onPreviewAction("focus-url");
       if (action === "preview.zoomIn") onPreviewAction("zoom-in");
       if (action === "preview.zoomOut") onPreviewAction("zoom-out");
@@ -991,10 +996,10 @@ export function PreviewView({
       if (action === "preview.find") onPreviewAction("find");
     });
     return () => {
-      unsubscribeAction();
+      unsubscribeAction?.();
       unsubscribeMenu?.();
     };
-  }, [visible]);
+  }, [visible, shortcutsEnabled, runtimeTabId]);
 
   const desktopSlotShown = Boolean(
     runtimeTabId && snapshot && !isServerTab && !showEmptyState && previewBridge,

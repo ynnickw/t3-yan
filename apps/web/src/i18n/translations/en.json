@@ -13029,5 +13029,12 @@
     " more in Linked items"
   ],
   "83ec4fa9703cff29": "Full-width terminal drawer",
-  "0ab7b89099422ccc": "Place the terminal drawer below both chat and the docked right panel."
+  "0ab7b89099422ccc": "Place the terminal drawer below both chat and the docked right panel.",
+  "6891bf8befa806c8": "Move to upper pane",
+  "714c36b0049260e6": "Move to lower pane",
+  "6ce618c45d31c749": "Upper workspace pane",
+  "2c81a1910a5c5eae": "Lower workspace pane",
+  "0e73bbe26d4c1731": "Unsplit right panel",
+  "8a058ad7a4df70bf": "Split right panel",
+  "8eba15065333bde2": "Resize workspace panes"
 }

@@ -28,6 +28,7 @@ import {
 import { MAX_TERMINALS_PER_GROUP } from "../../types";
 import {
   selectThreadRightPanelState,
+  type RightPanelPane,
   type RightPanelSurface,
   useRightPanelStore,
 } from "../../rightPanelStore";
@@ -337,11 +338,11 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     );
   };
   const runShellCommandStable = useStableCallback(runShellCommand);
-  const addTerminalSurface = () => {
+  const addTerminalSurface = (pane?: RightPanelPane) => {
     if (!activeThreadRef) return;
     const launched = terminalActions.launchTerminal({
       place: (terminalId) =>
-        useRightPanelStore.getState().openTerminal(activeThreadRef, terminalId),
+        useRightPanelStore.getState().openTerminal(activeThreadRef, terminalId, pane),
     });
     if (!launched) return;
     focusTerminal(activeThreadRef, launched.terminalId);

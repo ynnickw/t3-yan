@@ -41,6 +41,41 @@ async function reloadRightPanelStore() {
 }
 
 describe("rightPanelStore", () => {
+  it("persists two tab groups and lets a tab move without closing it", async () => {
+    const store = useRightPanelStore.getState();
+    const state = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    store.openBrowser(refA, "tab-split");
+    store.toggleSplit(refA);
+    store.openTerminal(refA, "terminal-split", "bottom");
+    store.open(refA, "files", "bottom");
+    store.focusPane(refA, "top");
+    expect(state()).toMatchObject({
+      activeSurfaceId: "browser:tab-split",
+      split: { top: "browser:tab-split", bottom: "files", focusedPane: "top" },
+    });
+    store.moveSurfaceToPane(refA, "files", "top");
+    expect(state()).toMatchObject({
+      activeSurfaceId: "files",
+      split: { top: "files", bottom: "terminal:terminal-split" },
+    });
+    expect(useClosedViewStore.getState().entries).toEqual([]);
+    await reloadRightPanelStore();
+    expect(state().split).toMatchObject({ top: "files", bottom: "terminal:terminal-split" });
+
+    store.closeSurface(refA, "files");
+    expect(state().split).toMatchObject({
+      top: "browser:tab-split",
+      bottom: "terminal:terminal-split",
+    });
+    store.toggleSplit(refA);
+    expect(state().split).toBeUndefined();
+    expect(state().surfaces.map((surface) => surface.id)).toEqual([
+      "browser:tab-split",
+      "terminal:terminal-split",
+    ]);
+  });
+
   it("opens a hosted side chat's panel actions in its parent's panel until unhosted", () => {
     const store = useRightPanelStore.getState();
     const unhost = hostRightPanel(refB, refA);
