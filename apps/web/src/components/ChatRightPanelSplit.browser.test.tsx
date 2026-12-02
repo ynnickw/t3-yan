@@ -1,4 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
+import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { PreviewTabId, WS_METHODS, type PreviewOpenInput } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
@@ -13,6 +14,7 @@ import stylesheet from "~/index.css?inline";
 import { getRouter } from "~/router";
 import {
   ENVIRONMENT_ID,
+  PROJECT_ID,
   answerRpc,
   installFakeEnvironment,
   threadWithHistory,
@@ -38,7 +40,7 @@ it("keeps chat full height beside independent browser and terminal panes", async
   using _style = { [Symbol.dispose]: () => style.remove() };
   const thread = threadWithHistory("split-workspace", 1);
   using _environment = installFakeEnvironment([thread], { serverBrowser: true });
-  using _previewOpen = answerRpc(WS_METHODS.previewOpen, (input: PreviewOpenInput) =>
+  const openPreview = vi.fn((input: PreviewOpenInput) =>
     Effect.succeed({
       threadId: input.threadId,
       tabId: PreviewTabId.make("tab_split"),
@@ -49,9 +51,14 @@ it("keeps chat full height beside independent browser and terminal panes", async
       updatedAt: "2026-01-01T00:00:00.000Z",
     }),
   );
+  using _previewOpen = answerRpc(WS_METHODS.previewOpen, openPreview);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    browserProfiles: [{ id: "work", name: "Work", kind: "persistent" }],
+    browserProjectDefaultProfileIds: {
+      [scopedProjectKey(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID))]: "work",
+    },
   });
   const router = getRouter(
     createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
@@ -61,6 +68,9 @@ it("keeps chat full height beside independent browser and terminal panes", async
   await page.getByRole("button", { name: "Toggle right panel", exact: true }).click();
   await page.getByRole("button", { name: /^Browser/ }).click();
   await expect.element(page.getByText("No preview yet")).toBeVisible();
+  expect(openPreview).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ profileId: "work" }),
+  );
   const browser = document.querySelector("[data-preview-view]");
   expect(browser).toBeInstanceOf(HTMLElement);
 

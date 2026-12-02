@@ -1,4 +1,5 @@
 import { PrimaryConnectionTarget } from "@t3tools/client-runtime/connection";
+import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ProjectId, ServerConfig } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
@@ -174,4 +175,31 @@ it("saves a typed default viewport size on Enter", async () => {
     width: 1440,
     height: 800,
   });
+});
+
+it("sets and clears the browser profile for the selected project", async () => {
+  await ensureClientSettingsHydrated();
+  await persistClientSettingsPatch({
+    browserDefaultProfileId: "default",
+    browserProfiles: [{ id: "work", name: "Work", kind: "persistent" }],
+    browserProjectDefaultProfileIds: {},
+  });
+  await using screen = await render(
+    <SettingsScopeProvider search={{ project: group!.projectKey }} onChange={() => {}}>
+      <BrowserSettingsPanel />
+    </SettingsScopeProvider>,
+    { router: "/settings/browser" },
+  );
+  const control = screen.getByRole("combobox", { name: "Project default browser profile" });
+  const projectKey = scopedProjectKey(scopeProjectRef(environmentId, projects[0]!.id));
+  await userEvent.click(control);
+  await userEvent.click(page.getByRole("option", { name: "Work" }));
+  await expect.element(control).toHaveTextContent("Work");
+  expect(getClientSettings().browserProjectDefaultProfileIds).toEqual({ [projectKey]: "work" });
+  expect(getClientSettings().browserDefaultProfileId).toBe("default");
+
+  await userEvent.click(control);
+  await userEvent.click(page.getByRole("option", { name: "Use device default" }));
+  await expect.element(control).toHaveTextContent("Use device default");
+  expect(getClientSettings().browserProjectDefaultProfileIds).toEqual({});
 });

@@ -3,6 +3,7 @@ import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  profileReportForEnvironment,
   type ProfileReport,
   type ReportedProfiles,
   takeDueProfileReports,
@@ -15,6 +16,22 @@ const input = (recordingFrameRate: number) =>
   ({ profiles: [], defaultProfileId: "default", recordingFrameRate }) as unknown as ProfileReport;
 
 describe("takeDueProfileReports", () => {
+  it("reports only the target environment's project defaults", () => {
+    const report = {
+      ...input(30),
+      projectDefaultProfileIds: {
+        [`${first}:app`]: "work",
+        [`${second}:app`]: "personal",
+      },
+    };
+    expect(profileReportForEnvironment(report, first).projectDefaultProfileIds).toEqual({
+      app: "work",
+    });
+    expect(profileReportForEnvironment(report, second).projectDefaultProfileIds).toEqual({
+      app: "personal",
+    });
+  });
+
   it("reports each environment once per config and input", () => {
     const reported: ReportedProfiles = new Map();
     const configA = config("a");

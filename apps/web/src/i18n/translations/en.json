@@ -13036,5 +13036,9 @@
   "2c81a1910a5c5eae": "Lower workspace pane",
   "0e73bbe26d4c1731": "Unsplit right panel",
   "8a058ad7a4df70bf": "Split right panel",
-  "8eba15065333bde2": "Resize workspace panes"
+  "8eba15065333bde2": "Resize workspace panes",
+  "aba08cc2ffc9ee28": "Use device default",
+  "3cbf60dcb41c838f": "Profile used for new browser tabs in this project on this device.",
+  "ac8333a3d147d558": "Multiple values",
+  "ff0919ec1e51ac23": "Project default browser profile"
 }

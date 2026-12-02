@@ -1,4 +1,5 @@
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
+import { parseScopedProjectKey } from "@t3tools/client-runtime/environment";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { AuthPreviewOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import type { ClientSettings } from "@t3tools/contracts/settings";
@@ -11,6 +12,7 @@ import {
   subscribeClientSettingsHydration,
 } from "~/hooks/useSettings";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { isElectron } from "~/env";
 import { environmentPresentations } from "~/state/presentation";
 import { previewEnvironment } from "~/state/preview";
 import { environmentSession, sessionHasScope } from "~/state/session";
@@ -18,6 +20,7 @@ import { environmentSession, sessionHasScope } from "~/state/session";
 export interface ProfileReport {
   readonly profiles: ClientSettings["browserProfiles"];
   readonly defaultProfileId: ClientSettings["browserDefaultProfileId"];
+  readonly projectDefaultProfileIds?: ClientSettings["browserProjectDefaultProfileIds"];
   readonly recordingFrameRate: ClientSettings["browserRecordingFrameRate"];
 }
 
@@ -46,6 +49,7 @@ export function startBrowserProfileReporting(): () => void {
     const input: ProfileReport = {
       profiles: settings.browserProfiles,
       defaultProfileId: settings.browserDefaultProfileId,
+      ...(isElectron ? { projectDefaultProfileIds: settings.browserProjectDefaultProfileIds } : {}),
       recordingFrameRate: settings.browserRecordingFrameRate,
     };
     const targets = appAtomRegistry.get(reportTargetsAtom);
@@ -53,7 +57,7 @@ export function startBrowserProfileReporting(): () => void {
       void runAtomCommand(
         appAtomRegistry,
         previewEnvironment.reportProfiles,
-        { environmentId, input },
+        { environmentId, input: profileReportForEnvironment(input, environmentId) },
         { reportFailure: false },
       );
     }
@@ -66,6 +70,19 @@ export function startBrowserProfileReporting(): () => void {
   report();
   return () => {
     for (const unsubscribe of unsubscribes) unsubscribe();
+  };
+}
+
+export function profileReportForEnvironment(input: ProfileReport, environmentId: EnvironmentId) {
+  if (!input.projectDefaultProfileIds) return input;
+  return {
+    ...input,
+    projectDefaultProfileIds: Object.fromEntries(
+      Object.entries(input.projectDefaultProfileIds).flatMap(([key, profileId]) => {
+        const ref = parseScopedProjectKey(key);
+        return ref?.environmentId === environmentId ? [[ref.projectId, profileId]] : [];
+      }),
+    ),
   };
 }
 
@@ -101,6 +118,7 @@ function sameReportInput(left: ProfileReport, right: ProfileReport): boolean {
   return (
     left.profiles === right.profiles &&
     left.defaultProfileId === right.defaultProfileId &&
+    left.projectDefaultProfileIds === right.projectDefaultProfileIds &&
     left.recordingFrameRate === right.recordingFrameRate
   );
 }

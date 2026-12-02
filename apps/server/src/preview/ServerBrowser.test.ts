@@ -38,6 +38,8 @@ import { beforeEach, expect, vi } from "vite-plus/test";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as Broker from "../mcp/PreviewAutomationBroker.ts";
+import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as DesktopChannel from "./DesktopBrowserChannel.ts";
 import * as Manager from "./Manager.ts";
 import * as PreviewAgentActivity from "./PreviewAgentActivity.ts";
@@ -457,6 +459,10 @@ const asSession = (providerSessionId: string) => ({
 const dependencies = Layer.mergeAll(
   Broker.layer,
   Manager.layer,
+  Layer.mock(ProjectionStore.ProjectionStoreV2)({
+    getThreadShell: (threadId) =>
+      Effect.succeed(threadId === testThread.threadId ? liveThreadShell(threadId) : null),
+  }),
   Layer.succeed(ServerEnvironment.ServerEnvironment, {
     getEnvironmentId: Effect.succeed(scope.environmentId),
     getDescriptor: Effect.die("unused descriptor"),
@@ -3941,7 +3947,13 @@ it.effect(
         );
         const reportFromB = yield* browser.profileReporter;
         const reportFromC = yield* browser.profileReporter;
-        yield* reportFromA({ profiles: fromA, defaultProfileId: "profile-work" });
+        yield* reportFromA({
+          profiles: fromA,
+          defaultProfileId: "profile-work",
+          projectDefaultProfileIds: {
+            [liveThreadShell(testThread.threadId).projectId]: "profile-work",
+          },
+        });
         gate.pauseNext();
         const savingB = yield* reportFromB({
           profiles: fromB,
@@ -3979,14 +3991,14 @@ it.effect(
         return yield* broker.invoke<PreviewAutomationStatus>({
           scope,
           operation: "open",
-          input: { reuseExistingTab: false, show: false, profileId: "Work" },
+          input: { reuseExistingTab: false, show: false },
         });
       }).pipe(Effect.provide(Layer.fresh(ServerBrowser.layer)));
 
       expect(contextRequests).toEqual([{ profileId: "profile-work", isolated: false }]);
       expect(restarted.tabs).toMatchObject([{ profileId: "profile-work" }]);
       expect(restarted).toMatchObject({
-        defaultProfileId: "profile-shared",
+        defaultProfileId: "profile-work",
         profiles: [
           { id: "default", name: "Default" },
           { id: "incognito", name: "Incognito", incognito: true },

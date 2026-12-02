@@ -4,11 +4,13 @@
 import {
   BrowserProfile,
   BrowserProfileId,
+  BrowserProjectDefaultProfileIds,
   BUILT_IN_BROWSER_PROFILES,
   DEFAULT_BROWSER_PROFILE_ID,
   DEFAULT_BROWSER_RECORDING_FRAME_RATE,
   FILL_PREVIEW_VIEWPORT,
   findBrowserProfile,
+  findPersistentBrowserProfile,
   INCOGNITO_BROWSER_PROFILE_ID,
   isBuiltInBrowserProfileId,
   resolveBrowserProfiles,
@@ -88,6 +90,7 @@ import * as ServerConfig from "../config.ts";
 import { resolveRootCliCommand } from "../cli/invocation.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as PreviewAutomationBroker from "../mcp/PreviewAutomationBroker.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as DesktopBrowserChannel from "./DesktopBrowserChannel.ts";
 import * as PreviewAgentActivity from "./PreviewAgentActivity.ts";
 import * as PreviewManager from "./Manager.ts";
@@ -102,7 +105,11 @@ import { installPdfDocumentNavigation, isPdfAssetUrl } from "./PdfDocumentNaviga
 const SERVER_HOST_CLIENT_ID = SERVER_BROWSER_AUTOMATION_CLIENT_ID;
 // Each client's report is capped, but the saved catalog is their union, so it has no cap.
 const SavedProfilesJson = Schema.fromJsonString(
-  Schema.Struct({ profiles: Schema.Array(BrowserProfile), defaultProfileId: BrowserProfileId }),
+  Schema.Struct({
+    profiles: Schema.Array(BrowserProfile),
+    defaultProfileId: BrowserProfileId,
+    projectDefaultProfileIds: Schema.optionalKey(BrowserProjectDefaultProfileIds),
+  }),
 );
 const decodeSavedProfiles = Schema.decodeUnknownEffect(SavedProfilesJson);
 const encodeSavedProfiles = Schema.encodeSync(SavedProfilesJson);
@@ -697,6 +704,7 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const host = { platform: yield* HostProcess.Platform, arch: yield* HostProcess.Architecture };
   const manager = yield* PreviewManager.PreviewManager;
+  const projections = yield* ProjectionStore.ProjectionStoreV2;
   const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const previewBrowser = yield* PreviewBrowser.PreviewBrowser;
@@ -2065,6 +2073,7 @@ const make = Effect.gen(function* () {
       profiles,
       defaultProfileId:
         findBrowserProfile(profiles, input.defaultProfileId)?.id ?? DEFAULT_BROWSER_PROFILE_ID,
+      projectDefaultProfileIds: input.projectDefaultProfileIds ?? {},
     };
   };
 
@@ -2090,10 +2099,7 @@ const make = Effect.gen(function* () {
   );
   const reportsByClient = new Map<number, PreviewReportProfilesInput>();
   let nextClient = 0;
-  let reportedProfiles: {
-    readonly profiles: ReadonlyArray<BrowserProfile>;
-    readonly defaultProfileId: string;
-  } | null = yield* decodeSavedProfiles(savedProfiles).pipe(
+  let reportedProfiles = yield* decodeSavedProfiles(savedProfiles).pipe(
     Effect.map(resolveReportedProfiles),
     Effect.tapError((cause) =>
       savedProfiles === ""
@@ -2118,14 +2124,24 @@ const make = Effect.gen(function* () {
   const rebuildReportedProfiles = () => {
     const byId = new Map<string, BrowserProfile>();
     let latest: PreviewReportProfilesInput | undefined;
+    let projectDefaults: Map<string, string> | undefined;
     for (const report of reportsByClient.values()) {
       for (const profile of report.profiles) byId.set(profile.id, profile);
+      if (report.projectDefaultProfileIds !== undefined) {
+        projectDefaults ??= new Map();
+        for (const [projectId, profileId] of Object.entries(report.projectDefaultProfileIds)) {
+          projectDefaults.set(projectId, profileId);
+        }
+      }
       latest = report;
     }
     if (latest === undefined) return;
     reportedProfiles = resolveReportedProfiles({
       profiles: [...byId.values()],
       defaultProfileId: latest.defaultProfileId,
+      projectDefaultProfileIds: projectDefaults
+        ? Object.fromEntries(projectDefaults)
+        : (reportedProfiles?.projectDefaultProfileIds ?? {}),
     });
   };
 
@@ -2134,6 +2150,9 @@ const make = Effect.gen(function* () {
     const contents = encodeSavedProfiles({
       profiles: catalogToSave.profiles.filter((profile) => !isBuiltInBrowserProfileId(profile.id)),
       defaultProfileId: catalogToSave.defaultProfileId,
+      ...(Object.keys(catalogToSave.projectDefaultProfileIds).length > 0
+        ? { projectDefaultProfileIds: catalogToSave.projectDefaultProfileIds }
+        : {}),
     });
     if (contents === savedProfiles) return;
     yield* writeFileStringAtomically({ filePath: savedProfilesPath, contents }).pipe(
@@ -2176,7 +2195,25 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  const profileStatus = () => {
+  const defaultProfileForThread = Effect.fn("ServerBrowser.defaultProfileForThread")(function* (
+    threadId: ThreadId,
+  ) {
+    const catalog = reportedProfiles;
+    if (!catalog || Object.keys(catalog.projectDefaultProfileIds).length === 0)
+      return catalog?.defaultProfileId;
+    const thread = yield* projections
+      .getThreadShell(threadId)
+      .pipe(Effect.orElseSucceed(() => null));
+    const projectProfile = thread
+      ? findPersistentBrowserProfile(
+          catalog.profiles,
+          catalog.projectDefaultProfileIds[thread.projectId],
+        )
+      : undefined;
+    return projectProfile?.id ?? catalog.defaultProfileId;
+  });
+
+  const profileStatus = (defaultProfileId = reportedProfiles?.defaultProfileId) => {
     const profiles = reportedProfiles?.profiles ?? BUILT_IN_BROWSER_PROFILES;
     return {
       profiles: profiles.map((profile) => ({
@@ -2184,12 +2221,11 @@ const make = Effect.gen(function* () {
         name: profile.name,
         ...(profile.kind === "incognito" ? { incognito: true } : {}),
       })),
-      ...(reportedProfiles ? { defaultProfileId: reportedProfiles.defaultProfileId } : {}),
+      ...(defaultProfileId === undefined ? {} : { defaultProfileId }),
     };
   };
 
-  const resolveOpenProfile = (requested: string | undefined): string | undefined => {
-    if (requested === undefined) return reportedProfiles?.defaultProfileId;
+  const resolveOpenProfile = (requested: string): string => {
     const profiles = reportedProfiles?.profiles ?? BUILT_IN_BROWSER_PROFILES;
     const wanted = requested.toLowerCase();
     const match =
@@ -2245,6 +2281,7 @@ const make = Effect.gen(function* () {
   const statusWithTitle = async (
     tab: ServerTab | undefined,
     agentSessionId?: string,
+    defaultProfileId?: string,
   ): Promise<PreviewAutomationStatus> => {
     if (!tab) {
       return {
@@ -2254,7 +2291,7 @@ const make = Effect.gen(function* () {
         url: null,
         title: null,
         loading: false,
-        ...profileStatus(),
+        ...profileStatus(defaultProfileId),
       };
     }
     const url = ServerBrowserPage.withoutDataPayload(tab.page.url());
@@ -2306,7 +2343,7 @@ const make = Effect.gen(function* () {
           visible: isVisible(candidate),
           ...(candidate.profileId === undefined ? {} : { profileId: candidate.profileId }),
         })),
-      ...profileStatus(),
+      ...profileStatus(defaultProfileId),
       downloads: tab.downloads.map(({ fileName, path, sizeBytes, url, completedAt }) => ({
         fileName,
         path,
@@ -2695,6 +2732,7 @@ const make = Effect.gen(function* () {
             ? latestThreadTab(request.threadId, request.agentSessionId)
             : tabs.get(tabKey(request.threadId, request.tabId)),
           request.agentSessionId,
+          await runPromise(defaultProfileForThread(request.threadId)),
         );
       case "open": {
         if (!request.agentSessionId)
@@ -2747,7 +2785,12 @@ const make = Effect.gen(function* () {
             ? found
             : undefined;
         const navigationTimeout = Math.min(request.timeoutMs, NAVIGATION_TIMEOUT_MS);
-        const profileId = existing ? undefined : resolveOpenProfile(open.profileId);
+        const defaultProfileId = await runPromise(defaultProfileForThread(request.threadId));
+        const profileId = existing
+          ? undefined
+          : open.profileId === undefined
+            ? defaultProfileId
+            : resolveOpenProfile(open.profileId);
         if (!existing) closeIdleAgentTabs();
         const tab =
           existing ??
@@ -2826,7 +2869,7 @@ const make = Effect.gen(function* () {
                 ).then(constVoid);
             }
             await shown;
-            return statusWithTitle(tab, request.agentSessionId);
+            return statusWithTitle(tab, request.agentSessionId, defaultProfileId);
           },
           deadlineMs,
         );

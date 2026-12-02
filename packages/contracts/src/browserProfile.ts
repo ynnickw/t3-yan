@@ -57,3 +57,17 @@ export function findBrowserProfile(
 ): BrowserProfile | undefined {
   return id === undefined ? undefined : profiles.find((profile) => profile.id === id);
 }
+
+export const BrowserProjectDefaultProfileIds = Schema.Record(
+  TrimmedNonEmptyString,
+  BrowserProfileId,
+);
+export type BrowserProjectDefaultProfileIds = typeof BrowserProjectDefaultProfileIds.Type;
+
+export function findPersistentBrowserProfile(
+  profiles: ReadonlyArray<BrowserProfile>,
+  id: string | undefined,
+): BrowserProfile | undefined {
+  const profile = findBrowserProfile(profiles, id);
+  return profile?.kind === "persistent" ? profile : undefined;
+}

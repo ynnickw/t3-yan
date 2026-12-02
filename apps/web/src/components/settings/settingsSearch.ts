@@ -1186,6 +1186,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     targetId: "browser-profiles",
   },
   {
+    id: "project-default-browser-profile",
+    title: msg("Project default browser profile"),
+    to: "/settings/browser",
+    targetId: "browser",
+    scope: "project",
+  },
+  {
     id: "browser-default-viewport",
     title: msg("Default browser viewport"),
     to: "/settings/browser",

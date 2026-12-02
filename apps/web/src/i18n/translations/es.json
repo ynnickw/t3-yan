@@ -13022,5 +13022,9 @@
   "2c81a1910a5c5eae": "Panel inferior del espacio de trabajo",
   "0e73bbe26d4c1731": "Unir el panel derecho",
   "8a058ad7a4df70bf": "Dividir el panel derecho",
-  "8eba15065333bde2": "Cambiar el tamaño de los paneles"
+  "8eba15065333bde2": "Cambiar el tamaño de los paneles",
+  "aba08cc2ffc9ee28": "Usar el valor predeterminado del dispositivo",
+  "3cbf60dcb41c838f": "Perfil para las nuevas pestañas de este proyecto en este dispositivo.",
+  "ac8333a3d147d558": "Varios valores",
+  "ff0919ec1e51ac23": "Perfil de navegador predeterminado del proyecto"
 }
