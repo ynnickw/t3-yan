@@ -154,7 +154,7 @@ describe("DesktopAppIdentity", () => {
         const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
         const userDataPath = yield* identity.resolveUserDataPath;
 
-        assert.equal(userDataPath, "/Users/alice/Library/Application Support/t3code-v2");
+        assert.equal(userDataPath, "/Users/alice/Library/Application Support/t3-yan-v2");
       }),
       { legacyPathExists: true },
     ),
@@ -177,11 +177,11 @@ describe("DesktopAppIdentity", () => {
   );
 
   it.effect.each([
-    { stage: "Beta", displayName: "T3 Code (Beta)", runtimeName: "T3 Code Beta", environment: {} },
+    { stage: "Beta", displayName: "T3 YaN", runtimeName: "T3 YaN", environment: {} },
     {
       stage: "Nightly",
-      displayName: "T3 Code (Nightly)",
-      runtimeName: "T3 Code Nightly",
+      displayName: "T3 YaN (Nightly)",
+      runtimeName: "T3 YaN Nightly",
       environment: { appVersion: "0.0.43-nightly.20260929.2428" },
     },
     {

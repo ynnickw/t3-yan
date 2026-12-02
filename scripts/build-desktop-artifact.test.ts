@@ -223,6 +223,7 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
 const makePackagedAppFixture = Effect.fn("test.makePackagedAppFixture")(function* (input: {
   readonly serverEntrySource?: string;
   readonly resourcesPath?: string;
+  readonly omitDesktopMain?: boolean;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -231,6 +232,15 @@ const makePackagedAppFixture = Effect.fn("test.makePackagedAppFixture")(function
   const serverEntryPath = path.join(sourceDir, "apps/server/dist/bin.mjs");
   yield* fs.makeDirectory(path.dirname(serverEntryPath), { recursive: true });
   yield* fs.writeFileString(serverEntryPath, input.serverEntrySource ?? "console.log('server');\n");
+
+  const desktopDist = path.join(sourceDir, "apps/desktop/dist-electron");
+  yield* fs.makeDirectory(desktopDist, { recursive: true });
+  const desktopEntries = input.omitDesktopMain
+    ? ["boot.cjs", "preload.cjs"]
+    : ["boot.cjs", "main.cjs", "preload.cjs"];
+  for (const file of desktopEntries) {
+    yield* fs.writeFileString(path.join(desktopDist, file), "");
+  }
 
   const stageDistDir = path.join(tempDir, "dist");
   const resourcesDir = path.join(
@@ -1462,6 +1472,20 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
+  it.effect("rejects a macOS app without its packaged Electron main entry", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fixture = yield* makePackagedAppFixture({ omitDesktopMain: true });
+        const error = yield* validateMacPackagedPayload({
+          stageDistDir: fixture.stageDistDir,
+        }).pipe(Effect.flip);
+
+        assert.instanceOf(error, BundleNotSelfContainedError);
+        assert.include(error.output, "main.cjs");
+      }),
+    ),
+  );
+
   it.effect("never runs an untrusted macOS bundle", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -1595,7 +1619,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     });
 
     assert.deepStrictEqual(configuration, {
-      appId: "com.t3tools.t3code",
+      appId: "com.ynnickw.t3yan",
       teamId: "ABC1234567",
       rpDomains: ["example.clerk.accounts.dev"],
       provisioningProfilePath: "/tmp/t3code.provisionprofile",
@@ -1618,7 +1642,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       "clerk.example.com",
       "example.clerk.accounts.dev",
     ]);
-    assert.include(entitlements, "<string>ABC1234567.com.t3tools.t3code</string>");
+    assert.include(entitlements, "<string>ABC1234567.com.ynnickw.t3yan</string>");
     assert.include(entitlements, "<string>webcredentials:clerk.example.com</string>");
     assert.include(entitlements, "<string>webcredentials:example.clerk.accounts.dev</string>");
     assert.include(entitlements, "<key>com.apple.security.cs.allow-jit</key>");

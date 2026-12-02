@@ -86,7 +86,7 @@ export class DesktopEnvironment extends Context.Service<
   }
 >()("@t3tools/desktop/app/DesktopEnvironment") {}
 
-const APP_BASE_NAME = "T3 Code";
+const APP_BASE_NAME = "T3 YaN";
 
 function resolveDesktopAppStageLabel(input: {
   readonly isDevelopment: boolean;
@@ -104,11 +104,10 @@ export function resolveDesktopAppBranding(input: {
   readonly appVersion: string;
 }): DesktopAppBranding {
   const stageLabel = resolveDesktopAppStageLabel(input);
-  const baseName = input.isDevelopment ? "T3 YaN" : APP_BASE_NAME;
   return {
-    baseName,
+    baseName: APP_BASE_NAME,
     stageLabel,
-    displayName: input.isDevelopment ? baseName : `${baseName} (${stageLabel})`,
+    displayName: stageLabel === "Nightly" ? `${APP_BASE_NAME} (Nightly)` : APP_BASE_NAME,
   };
 }
 
@@ -231,7 +230,7 @@ const make = Effect.fn("desktop.environment.make")(function* (
     branding,
     displayName,
     appUserModelId: Option.getOrElse(config.appUserModelIdOverride, () =>
-      isDevelopment ? "com.t3tools.t3code.dev" : "com.t3tools.t3code",
+      isDevelopment ? "com.ynnickw.t3yan.dev" : "com.ynnickw.t3yan",
     ),
     linuxDesktopEntryName: resolveLinuxDesktopEntryName(isDevelopment),
     linuxApplicationsDir,
