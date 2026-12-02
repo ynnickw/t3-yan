@@ -414,6 +414,11 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
   },
   {
+    id: "full-width-terminal-drawer",
+    title: msg("Full-width terminal drawer"),
+    to: "/settings/appearance",
+  },
+  {
     id: "environment-identification",
     title: msg("Environment identification"),
     to: "/settings/appearance",

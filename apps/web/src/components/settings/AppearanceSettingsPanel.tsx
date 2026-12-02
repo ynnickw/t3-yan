@@ -410,6 +410,17 @@ export function AppearanceSettingsPanel() {
             />
           }
         />
+        <SettingsRow
+          {...searchableSetting("full-width-terminal-drawer")}
+          description={gt("Place the terminal drawer below both chat and the docked right panel.")}
+          control={
+            <Switch
+              checked={settings.fullWidthTerminalDrawer}
+              onCheckedChange={(checked) => updateSettings({ fullWidthTerminalDrawer: checked })}
+              aria-label={gt("Full-width terminal drawer")}
+            />
+          }
+        />
         <AdvancedSettings
           targetIds={[
             searchableSetting("panel-animations").id,
