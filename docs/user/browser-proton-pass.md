@@ -1,4 +1,4 @@
-# Proton Pass sign-in in the local Mac fork
+# Proton Pass sign-in in T3 YaN
 
 Launch the fork with its own state directory from the checkout.
 
