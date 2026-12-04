@@ -1,4 +1,6 @@
+// @effect-diagnostics nodeBuiltinImport:off - Exercise real browser navigations with loopback HTTP fixtures.
 import { it } from "@effect/vitest";
+import * as NodeHttp from "node:http";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
 import * as Effect from "effect/Effect";
 import * as Sink from "effect/Sink";
@@ -20,6 +22,26 @@ const form = (action = "/login", method = "post") =>
     <input type="email" name="email">
     <input type="password" name="password" autocomplete="current-password">
   </form>`;
+
+async function serve(handler: NodeHttp.RequestListener) {
+  const server = NodeHttp.createServer(handler);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (address === null || typeof address === "string") throw new Error("Missing fixture port");
+  return {
+    origin: `http://127.0.0.1:${address.port}`,
+    [Symbol.asyncDispose]: () =>
+      new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      ),
+  };
+}
+
+async function readForm(request: NodeJS.ReadableStream) {
+  let body = "";
+  for await (const chunk of request) body += String(chunk);
+  return Object.fromEntries(new URLSearchParams(body));
+}
 
 let browser: Browser;
 let context: BrowserContext;
@@ -113,47 +135,70 @@ it.effect("matches saved URLs before reading a password and checks them again on
   }),
 );
 
-it("submits a same-origin form with its CSRF field, clears the inputs and keeps the session", async () => {
-  const posts: URLSearchParams[] = [];
-  await context.route("**/*", (route) => {
-    if (route.request().method() === "POST") {
-      posts.push(new URLSearchParams(route.request().postData() ?? ""));
-      return route.fulfill({
-        status: 303,
-        headers: { location: "/account", "set-cookie": "session=active; Secure; Path=/" },
-      });
+it("completes a browser SSO form handoff and keeps the authenticated session", async () => {
+  const loginPosts: unknown[] = [];
+  const servicePosts: unknown[] = [];
+  await using service = await serve(async (request, response) => {
+    if (request.method === "POST") {
+      servicePosts.push(await readForm(request));
+      response.writeHead(303, { Location: "/courses", "Set-Cookie": "session=active; Path=/" });
+      response.end();
+      return;
     }
-    return route.fulfill({ contentType: "text/html", body: form() });
+    response.setHeader("Content-Type", "text/html");
+    response.end(
+      request.headers.cookie?.includes("session=active") ? "<h1>All Courses</h1>" : "Sign in",
+    );
   });
-  await page.goto(`${origin}/login`);
+  await using idp = await serve(async (request, response) => {
+    response.setHeader("Content-Type", "text/html");
+    if (request.method !== "POST") {
+      response.writeHead(200, { "Set-Cookie": "challenge=active; Path=/" });
+      response.end(form().replace('type="email" name="email"', 'type="text" name="Ecom_User_ID"'));
+      return;
+    }
+    loginPosts.push(await readForm(request));
+    if (request.headers.cookie !== "challenge=active") {
+      response.writeHead(403).end("Missing challenge");
+      return;
+    }
+    response.end(`<form action="${service.origin}/sso" method="post">
+      <input type="hidden" name="SAMLResponse" value="fixture-assertion">
+    </form><script>document.forms[0].submit()</script>`);
+  });
+  await page.goto(`${idp.origin}/login`);
   const cdp = await context.newCDPSession(page);
 
-  await expect(submit(cdp, origin, login, 3000)).resolves.toBe("submitted");
-  expect(posts.map((post) => Object.fromEntries(post))).toEqual([
-    { email: login.email, password: login.password, csrf: "fixture-token" },
+  await expect(submit(page, cdp, idp.origin, login, 3000)).resolves.toBe("submitted");
+  expect(loginPosts).toEqual([
+    { Ecom_User_ID: login.username, password: login.password, csrf: "fixture-token" },
   ]);
-  expect(await page.locator('input[type="password"]').inputValue()).toBe("");
-  expect(await page.locator('input[type="email"]').inputValue()).toBe("");
-  expect(await context.cookies(origin)).toEqual(
-    expect.arrayContaining([expect.objectContaining({ name: "session", value: "active" })]),
-  );
+  await page.waitForURL(`${service.origin}/courses`);
+  expect(await page.locator("h1").textContent()).toBe("All Courses");
+  expect(servicePosts).toEqual([{ SAMLResponse: "fixture-assertion" }]);
 });
 
 it("does not forward credentials after a 307 redirect to another site", async () => {
   const destinations: string[] = [];
-  await context.route("**/*", (route) => {
-    const request = route.request();
-    if (request.method() !== "POST") {
-      return route.fulfill({ contentType: "text/html", body: form() });
-    }
-    destinations.push(request.url());
-    return route.fulfill({ status: 307, headers: { location: "https://other.example.test/" } });
+  await using other = await serve((request, response) => {
+    if (request.method === "POST") destinations.push("other");
+    response.end();
   });
-  await page.goto(`${origin}/login`);
+  await using idp = await serve(async (request, response) => {
+    if (request.method !== "POST") {
+      response.setHeader("Content-Type", "text/html");
+      response.end(form());
+      return;
+    }
+    await readForm(request);
+    destinations.push("idp");
+    response.writeHead(307, { Location: other.origin }).end();
+  });
+  await page.goto(`${idp.origin}/login`);
   const cdp = await context.newCDPSession(page);
 
-  await expect(submit(cdp, origin, login, 3000)).resolves.toBe("submitted");
-  expect(destinations).toEqual([`${origin}/login`]);
+  await expect(submit(page, cdp, idp.origin, login, 3000)).resolves.toBe("rejected");
+  expect(destinations).toEqual(["idp"]);
 });
 
 it("refuses changed origins, cross-origin actions and forms that would submit in the URL", async () => {
@@ -168,10 +213,12 @@ it("refuses changed origins, cross-origin actions and forms that would submit in
   });
   await page.goto(`${origin}/cross`);
   const cdp = await context.newCDPSession(page);
-  await expect(submit(cdp, "https://other.example.test", login, 3000)).resolves.toBe("siteChanged");
-  await expect(submit(cdp, origin, login, 3000)).resolves.toBe("unsupportedForm");
+  await expect(submit(page, cdp, "https://other.example.test", login, 3000)).resolves.toBe(
+    "siteChanged",
+  );
+  await expect(submit(page, cdp, origin, login, 3000)).resolves.toBe("unsupportedForm");
   await page.goto(`${origin}/get`);
-  await expect(submit(cdp, origin, login, 3000)).resolves.toBe("unsupportedForm");
+  await expect(submit(page, cdp, origin, login, 3000)).resolves.toBe("unsupportedForm");
   expect(await page.locator('input[type="password"]').inputValue()).toBe("");
   expect(posts).toEqual([]);
   expect(approvedOrigin("http://example.test/login")).toBeUndefined();

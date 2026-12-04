@@ -3029,7 +3029,7 @@ const make = Effect.gen(function* () {
         }
         const timeLeft = remaining();
         if (timeLeft <= 0) return "rejected";
-        return ProtonPassLogin.submit(tab.cdp, origin, match.login, timeLeft).catch(
+        return ProtonPassLogin.submit(tab.page, tab.cdp, origin, match.login, timeLeft).catch(
           () => "rejected" as const,
         );
       });
