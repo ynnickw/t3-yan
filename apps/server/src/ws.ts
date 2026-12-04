@@ -16,6 +16,7 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Base64 from "effect/encoding/Base64";
 import * as Effect from "effect/Effect";
+import { secretProviderDefinitions } from "./secrets/secretProviderDefinitions.ts";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -1967,6 +1968,9 @@ export const layerWsRpc = (
           threadFind: true,
           threadFindProgressive: true,
           secretProviderSettings: true,
+          secretProviderKinds: secretProviderDefinitions.definitions.map(
+            (provider) => provider.kind,
+          ),
           secretReferences: true,
           secretRequestReferences: true,
           featureFlags: {

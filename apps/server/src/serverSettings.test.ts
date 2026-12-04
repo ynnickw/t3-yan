@@ -2062,6 +2062,32 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
   );
 
+  it.effect("removing Proton Pass preserves the migration marker", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const { settingsPath } = yield* ServerConfig.ServerConfig;
+      yield* decodeServerSettingsPatch({
+        secretProviders: {
+          "proton-pass": {
+            kind: "proton_pass",
+            label: "Proton Pass",
+            config: { session: "local-cli" },
+          },
+        },
+      }).pipe(Effect.flatMap(service.updateSettings));
+
+      yield* service.updateSettings({
+        secretProviders: { [SecretProviderId.make("proton-pass")]: null },
+      });
+      const saved = yield* fileSystem
+        .readFileString(settingsPath)
+        .pipe(Effect.flatMap(decodeServerSettingsJson));
+      assert.isTrue(saved.protonPassCliMigrationComplete);
+      assert.deepEqual(saved.secretProviders, {});
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("removing a secret provider unsets every field that read from it", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;

@@ -9980,18 +9980,8 @@
   "67678fd68bb24d27": "Namnet måste innehålla minst en bokstav eller siffra.",
   "fe6fc15c3bb8022e": "Det finns redan en hemlighetsleverantör med det här namnet.",
   "0c816bce39329beb": "Redigera {label}",
-  "02f531b974fc3dd5": "Lägg till en 1Password-leverantör",
   "acbf0b4710755dc1": "Personlig",
   "bc714daca44e1826": "Spara ändringar",
-  "787b3fff435313e4": [
-    "Leverantörsvariabler på ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " kan läsa värden från den via namn. Värden läses med op-CLI:t på den servern när en leverantör startar."
-  ],
   "daf8daec701f0863": "Konto",
   "c3d6c8494c7d4b8f": "Kontots kortnamn, inloggningsadressen utan https:// eller id:t som op account list visar.",
   "afa8b4a2e025dd36": "Värde",
@@ -10007,7 +9997,6 @@
   "f7b9aef971c1ce37": "Kontrollera {label}",
   "3e3cabe47b0b5c07": "Röst · {provider}",
   "cd90b098a17bca20": "Inga hemlighetsleverantörer konfigurerade.",
-  "1c9374501ee389d3": "Lägg till ett 1Password-konto och välj det sedan som källa för en leverantörsvariabel.",
   "382541febe15f472": "Växla kontots synlighet",
   "40426afd511710f8": "Leverantör som inte stöds ({kind})",
   "69dc1b9968c66243": [
@@ -13040,5 +13029,19 @@
   "ac8333a3d147d558": "Flera värden",
   "ff0919ec1e51ac23": "Standardprofil för projektets webbläsare",
   "f7d20782e2767848": "Projektstandard",
-  "92cf47e777fd26bd": "Ange som projektstandard"
+  "92cf47e777fd26bd": "Ange som projektstandard",
+  "736378276e9b41f4": "Använd en Proton Pass-referens som {example}.",
+  "79f7595fbc262cb0": [
+    "Läs hemligheter på ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " med lösenordshanterarens CLI."
+  ],
+  "25e70fb072f1fe63": "Lösenordshanterare",
+  "5c63005556191556": "Använder den befintliga Proton Pass CLI-sessionen på den här servern.",
+  "9786933b60d65dfe": "Lägg till en lösenordshanterare och välj den som källa för inloggningsuppgifter.",
+  "a0715426a0704eb4": "Proton Pass CLI på den här servern"
 }

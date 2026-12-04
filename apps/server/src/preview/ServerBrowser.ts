@@ -87,6 +87,7 @@ import type {
 
 import { PENDING_ATTACHMENT_THREAD_SEGMENT } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
+import * as Settings from "../serverSettings.ts";
 import { resolveRootCliCommand } from "../cli/invocation.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as PreviewAutomationBroker from "../mcp/PreviewAutomationBroker.ts";
@@ -95,6 +96,8 @@ import * as DesktopBrowserChannel from "./DesktopBrowserChannel.ts";
 import * as PreviewAgentActivity from "./PreviewAgentActivity.ts";
 import * as PreviewManager from "./Manager.ts";
 import * as ProtonPassLogin from "./ProtonPassLogin.ts";
+import * as ProtonPass from "@t3tools/secret-provider-protonpass/server/driver";
+import { isProtonPassConfig } from "@t3tools/secret-provider-protonpass/shared/definition";
 import * as ServerBrowserPage from "./ServerBrowserPage.ts";
 import * as PreviewBrowser from "./PreviewBrowser.ts";
 import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
@@ -702,6 +705,7 @@ const CLIPBOARD_SCRIPT = `(() => {
 
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
+  const serverSettings = yield* Settings.ServerSettingsService;
   const host = { platform: yield* HostProcess.Platform, arch: yield* HostProcess.Architecture };
   const manager = yield* PreviewManager.PreviewManager;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -2998,7 +3002,17 @@ const make = Effect.gen(function* () {
     if (tab.recording || tab.recordingStart) {
       throw loginError("Stop the browser recording before requesting Proton Pass sign-in.");
     }
-    const origin = ProtonPassLogin.approvedOrigin(tab.page.url());
+    const settings = await runPromise(serverSettings.getSettings);
+    if (
+      settings.protonPassCliMigrationComplete &&
+      !Object.values(settings.secretProviders).some(
+        (provider) =>
+          provider.kind === ProtonPass.driver.kind && isProtonPassConfig(provider.config),
+      )
+    ) {
+      throw loginError("Connect Proton Pass in Settings → Secrets first.");
+    }
+    const origin = ProtonPass.approvedOrigin(tab.page.url());
     if (!origin) throw loginError("Open the sign-in site over HTTPS first.");
     const generation = tab.control.generation;
     const remaining = () => Math.floor(deadlineMs - performance.now());
@@ -3008,7 +3022,7 @@ const make = Effect.gen(function* () {
       if (lookupTimeout <= 0)
         throw loginError("Proton Pass sign-in ran out of time before lookup.");
       const match = await Effect.runPromiseWith(launchServices)(
-        ProtonPassLogin.find(origin, itemTitle, lookupTimeout),
+        ProtonPass.find(origin, itemTitle, lookupTimeout),
       );
       if (match.kind === "missing")
         throw loginError("No Proton Pass login has this exact site saved.");
@@ -3023,7 +3037,7 @@ const make = Effect.gen(function* () {
           tab.closing ||
           tab.dialog ||
           tab.control.generation !== generation ||
-          ProtonPassLogin.approvedOrigin(tab.page.url()) !== origin
+          ProtonPass.approvedOrigin(tab.page.url()) !== origin
         ) {
           return "siteChanged";
         }

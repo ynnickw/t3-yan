@@ -9974,18 +9974,8 @@
   "67678fd68bb24d27": "Der Name braucht mindestens einen Buchstaben oder eine Ziffer.",
   "fe6fc15c3bb8022e": "Ein Geheimnisanbieter mit diesem Namen existiert bereits.",
   "0c816bce39329beb": "{label} bearbeiten",
-  "02f531b974fc3dd5": "1Password-Anbieter hinzufügen",
   "acbf0b4710755dc1": "Persönlich",
   "bc714daca44e1826": "Änderungen speichern",
-  "787b3fff435313e4": [
-    "Anbietervariablen auf ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " können Werte daraus per Name lesen. Die Werte werden beim Start eines Anbieters mit der op-CLI auf diesem Server gelesen."
-  ],
   "daf8daec701f0863": "Konto",
   "c3d6c8494c7d4b8f": "Das Konto-Kürzel, die Anmeldeadresse ohne https:// oder die ID, die op account list anzeigt.",
   "afa8b4a2e025dd36": "Wert",
@@ -10001,7 +9991,6 @@
   "f7b9aef971c1ce37": "{label} prüfen",
   "3e3cabe47b0b5c07": "Spracheingabe · {provider}",
   "cd90b098a17bca20": "Keine Geheimnisanbieter konfiguriert.",
-  "1c9374501ee389d3": "Füge ein 1Password-Konto hinzu und wähle es dann als Quelle einer Anbietervariable.",
   "382541febe15f472": "Kontosichtbarkeit umschalten",
   "40426afd511710f8": "Nicht unterstützter Anbieter ({kind})",
   "69dc1b9968c66243": [
@@ -13033,5 +13022,19 @@
   "ac8333a3d147d558": "Unterschiedliche Werte",
   "ff0919ec1e51ac23": "Standard-Browserprofil für das Projekt",
   "f7d20782e2767848": "Projektstandard",
-  "92cf47e777fd26bd": "Als Projektstandard festlegen"
+  "92cf47e777fd26bd": "Als Projektstandard festlegen",
+  "736378276e9b41f4": "Verwende eine Proton-Pass-Referenz wie {example}.",
+  "79f7595fbc262cb0": [
+    "Lies Geheimnisse auf ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " über die CLI des Passwortmanagers."
+  ],
+  "25e70fb072f1fe63": "Passwortmanager",
+  "5c63005556191556": "Verwendet die vorhandene Proton-Pass-CLI-Sitzung auf diesem Server.",
+  "9786933b60d65dfe": "Füge einen Passwortmanager hinzu, um ihn als Quelle für Zugangsdaten zu wählen.",
+  "a0715426a0704eb4": "Proton Pass CLI auf diesem Server"
 }

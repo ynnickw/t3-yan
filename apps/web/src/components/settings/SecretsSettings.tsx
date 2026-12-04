@@ -1,5 +1,6 @@
 import type { EnvironmentId, SecretProviderConfig, SecretProviderId } from "@t3tools/contracts";
-import { PlusIcon } from "lucide-react";
+import { definition as protonPass } from "@t3tools/secret-provider-protonpass/shared/definition";
+import { KeyRoundIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 
@@ -33,6 +34,7 @@ const SECRET_PROVIDER_KINDS: Readonly<
   Record<string, { readonly name: string; readonly icon: Icon }>
 > = {
   one_password: { name: "1Password", icon: OnePasswordIcon },
+  proton_pass: { name: "Proton Pass", icon: KeyRoundIcon },
 };
 
 export function SecretsSettingsPanel() {
@@ -125,9 +127,7 @@ function EnvironmentSecretProviders({
         {entries.length === 0 ? (
           <SettingsRow
             title={gt("No secret providers configured.")}
-            description={gt(
-              "Add a 1Password account, then pick it as the source of a provider variable.",
-            )}
+            description={gt("Add a password manager, then pick it as a source for credentials.")}
           />
         ) : (
           entries.map(([id, config]) => {
@@ -159,6 +159,8 @@ function EnvironmentSecretProviders({
                         className="max-w-full truncate"
                       />
                     </span>
+                  ) : classified.kind === "proton_pass" ? (
+                    gt("Proton Pass CLI on this server")
                   ) : (
                     gt("Unsupported provider ({kind})", { kind: config.kind })
                   )
@@ -195,6 +197,10 @@ function EnvironmentSecretProviders({
           environmentId={environmentId}
           environmentLabel={environment.label}
           existingIds={new Set(Object.keys(providers))}
+          supportsProtonPass={
+            environment.serverConfig?.secretProviderKinds?.includes(protonPass.kind) === true &&
+            !entries.some(([, config]) => classifySecretProvider(config).kind === "proton_pass")
+          }
           {...(editing === undefined ? {} : { existing: editing })}
         />
       ) : null}

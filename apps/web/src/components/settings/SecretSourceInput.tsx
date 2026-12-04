@@ -69,18 +69,19 @@ function SourceLabel(props: {
 /** Picks Value (`null`) or one of `sources`; a `value` no longer among them stays listed. */
 export function SecretSourceSelect(props: {
   readonly value: SecretProviderId | null;
-  readonly sources: ReadonlyArray<Pick<SecretSource, "id" | "label">>;
+  readonly sources: ReadonlyArray<SecretSource>;
   readonly label: string;
   readonly disabled?: boolean;
   readonly onValueChange: (provider: SecretProviderId | null) => void;
 }) {
   const gt = useGT();
   const { value, sources } = props;
-  const known = value === null || sources.some((source) => source.id === value);
+  const current = sources.find((source) => source.id === value);
+  const known = value === null || current !== undefined;
   const title =
     value === null
       ? gt("Value", { $context: "secret source: a value typed in directly" })
-      : (sources.find((source) => source.id === value)?.label ?? value);
+      : (current?.label ?? value);
   return (
     <Select
       value={value ?? STORED_VALUE}
@@ -98,7 +99,15 @@ export function SecretSourceSelect(props: {
         title={title}
       >
         <SelectValue>
-          <SourceIcon icon={value === null ? TypeIcon : known ? OnePasswordIcon : KeyRoundIcon} />
+          <SourceIcon
+            icon={
+              value === null
+                ? TypeIcon
+                : current?.kind === "one_password"
+                  ? OnePasswordIcon
+                  : KeyRoundIcon
+            }
+          />
         </SelectValue>
       </SelectTrigger>
       <SelectPopup align="start" alignItemWithTrigger={false}>
@@ -110,7 +119,10 @@ export function SecretSourceSelect(props: {
         </SelectItem>
         {sources.map((source) => (
           <SelectItem key={source.id} value={source.id}>
-            <SourceLabel icon={OnePasswordIcon} label={source.label} />
+            <SourceLabel
+              icon={source.kind === "one_password" ? OnePasswordIcon : KeyRoundIcon}
+              label={source.label}
+            />
           </SelectItem>
         ))}
         {known ? null : (

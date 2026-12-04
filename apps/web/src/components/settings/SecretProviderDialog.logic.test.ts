@@ -7,9 +7,13 @@ import { secretProviderFromDraft } from "./SecretProviderDialog.logic";
 describe("secretProviderFromDraft", () => {
   it("adds a provider keyed by its name and reports every field that blocks it", () => {
     expect(
-      secretProviderFromDraft({ name: "  1Password!  ", account: "my.1password.com" }, new Set(), {
-        mode: "add",
-      }),
+      secretProviderFromDraft(
+        { kind: "one_password", name: "  1Password!  ", account: "my.1password.com" },
+        new Set(),
+        {
+          mode: "add",
+        },
+      ),
     ).toEqual(
       Result.succeed({
         id: "1password",
@@ -22,7 +26,7 @@ describe("secretProviderFromDraft", () => {
     );
 
     const blocked = secretProviderFromDraft(
-      { name: "1Password", account: "--help" },
+      { kind: "one_password", name: "1Password", account: "--help" },
       new Set(["1password"]),
       { mode: "add" },
     );
@@ -35,7 +39,7 @@ describe("secretProviderFromDraft", () => {
   it("keeps the id when an edit renames the provider", () => {
     const id = SecretProviderId.make("personal");
     const result = secretProviderFromDraft(
-      { name: "Personal (team)", account: "team.1password.com" },
+      { kind: "one_password", name: "Personal (team)", account: "team.1password.com" },
       new Set(["personal"]),
       { mode: "edit", id },
     );
@@ -47,5 +51,22 @@ describe("secretProviderFromDraft", () => {
         config: { account: "team.1password.com" },
       },
     });
+  });
+
+  it("uses the current Proton Pass CLI session without 1Password account fields", () => {
+    expect(
+      secretProviderFromDraft(
+        { kind: "proton_pass", name: "Proton Pass", account: "" },
+        new Set(),
+        {
+          mode: "add",
+        },
+      ),
+    ).toEqual(
+      Result.succeed({
+        id: "proton-pass",
+        config: { kind: "proton_pass", label: "Proton Pass", config: { session: "local-cli" } },
+      }),
+    );
   });
 });

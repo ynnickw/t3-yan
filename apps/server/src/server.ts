@@ -959,6 +959,7 @@ const layerMakeRoutes = Layer.mergeAll(
           ProjectionStoreV2.layer,
         ),
       ),
+      Layer.provide(layerServerSettings),
     ),
   ),
   Layer.provide(PreviewBrowser.layer),

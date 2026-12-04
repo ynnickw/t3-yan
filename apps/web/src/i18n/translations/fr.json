@@ -9972,18 +9972,8 @@
   "67678fd68bb24d27": "Le nom doit contenir au moins une lettre ou un chiffre.",
   "fe6fc15c3bb8022e": "Un fournisseur de secrets porte déjà ce nom.",
   "0c816bce39329beb": "Modifier {label}",
-  "02f531b974fc3dd5": "Ajouter un fournisseur 1Password",
   "acbf0b4710755dc1": "Personnel",
   "bc714daca44e1826": "Enregistrer les modifications",
-  "787b3fff435313e4": [
-    "Les variables de fournisseur sur ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " peuvent y lire des valeurs par nom. Les valeurs sont lues avec la CLI op sur ce serveur au démarrage d’un fournisseur."
-  ],
   "daf8daec701f0863": "Compte",
   "c3d6c8494c7d4b8f": "Le raccourci du compte, l’adresse de connexion sans https://, ou l’ID affiché par op account list.",
   "afa8b4a2e025dd36": "Valeur",
@@ -9999,7 +9989,6 @@
   "f7b9aef971c1ce37": "Vérifier {label}",
   "3e3cabe47b0b5c07": "Voix · {provider}",
   "cd90b098a17bca20": "Aucun fournisseur de secrets configuré.",
-  "1c9374501ee389d3": "Ajoutez un compte 1Password, puis choisissez-le comme source d’une variable de fournisseur.",
   "382541febe15f472": "Afficher ou masquer le compte",
   "40426afd511710f8": "Fournisseur non pris en charge ({kind})",
   "69dc1b9968c66243": [
@@ -13033,5 +13022,19 @@
   "ac8333a3d147d558": "Plusieurs valeurs",
   "ff0919ec1e51ac23": "Profil de navigateur par défaut du projet",
   "f7d20782e2767848": "Profil par défaut du projet",
-  "92cf47e777fd26bd": "Définir comme profil par défaut du projet"
+  "92cf47e777fd26bd": "Définir comme profil par défaut du projet",
+  "736378276e9b41f4": "Utilisez une référence Proton Pass comme {example}.",
+  "79f7595fbc262cb0": [
+    "Lisez les secrets sur ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " via la CLI de son gestionnaire de mots de passe."
+  ],
+  "25e70fb072f1fe63": "Gestionnaire de mots de passe",
+  "5c63005556191556": "Utilise la session CLI Proton Pass existante sur ce serveur.",
+  "9786933b60d65dfe": "Ajoutez un gestionnaire de mots de passe pour l’utiliser comme source d’identifiants.",
+  "a0715426a0704eb4": "CLI Proton Pass sur ce serveur"
 }

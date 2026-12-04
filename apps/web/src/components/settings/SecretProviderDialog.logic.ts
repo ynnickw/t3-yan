@@ -8,6 +8,11 @@ import {
   OnePasswordSecretProviderConfig,
   type OnePasswordAccount,
 } from "@t3tools/secret-provider-onepassword/shared/definition";
+import {
+  definition as protonPass,
+  isProtonPassConfig,
+  protonPassCliConfig,
+} from "@t3tools/secret-provider-protonpass/shared/definition";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -20,10 +25,14 @@ const decodeOnePasswordConfig = Schema.decodeUnknownOption(OnePasswordSecretProv
 
 export type ClassifiedSecretProvider =
   | { readonly kind: "one_password"; readonly account: OnePasswordAccount }
+  | { readonly kind: "proton_pass" }
   | { readonly kind: "unsupported" };
 
 /** Unknown kinds and configs that no longer decode are shown read-only; removal stays available. */
 export function classifySecretProvider(provider: SecretProviderConfig): ClassifiedSecretProvider {
+  if (provider.kind === protonPass.kind && isProtonPassConfig(provider.config)) {
+    return { kind: "proton_pass" };
+  }
   if (provider.kind !== "one_password") return { kind: "unsupported" };
   const decoded = decodeOnePasswordConfig(provider.config);
   return decoded._tag === "Some"
@@ -43,6 +52,7 @@ function secretProviderIdFromName(name: string): SecretProviderId | null {
 }
 
 export interface SecretProviderDraft {
+  readonly kind: "one_password" | "proton_pass";
   readonly name: string;
   readonly account: string;
 }
@@ -50,6 +60,7 @@ export interface SecretProviderDraft {
 export function draftFromSecretProvider(provider: SecretProviderConfig): SecretProviderDraft {
   const classified = classifySecretProvider(provider);
   return {
+    kind: classified.kind === "proton_pass" ? "proton_pass" : "one_password",
     name: provider.label,
     account: classified.kind === "one_password" ? classified.account : "",
   };
@@ -84,11 +95,20 @@ export function secretProviderFromDraft(
   SecretProviderDraftIssues
 > {
   const label = decodeField(SecretProviderLabel, draft.name, resolve(msg("Enter a name.")));
-  const account = decodeField(
-    OnePasswordSecretProviderConfig.fields.account,
-    draft.account,
-    resolve(msg("Enter the 1Password account.")),
-  );
+  const config: Result.Result<
+    { readonly account: OnePasswordAccount } | typeof protonPassCliConfig,
+    string
+  > =
+    draft.kind === "proton_pass"
+      ? Result.succeed(protonPassCliConfig)
+      : Result.map(
+          decodeField(
+            OnePasswordSecretProviderConfig.fields.account,
+            draft.account,
+            resolve(msg("Enter the 1Password account.")),
+          ),
+          (account) => ({ account }),
+        );
 
   let id: SecretProviderId | null = null;
   let nameIssue: string | undefined;
@@ -105,19 +125,19 @@ export function secretProviderFromDraft(
     id === null ||
     nameIssue !== undefined ||
     Result.isFailure(label) ||
-    Result.isFailure(account)
+    Result.isFailure(config)
   ) {
     return Result.fail({
       ...(nameIssue === undefined ? {} : { name: nameIssue }),
-      ...(Result.isFailure(account) ? { account: account.failure } : {}),
+      ...(Result.isFailure(config) ? { account: config.failure } : {}),
     });
   }
   return Result.succeed({
     id,
     config: {
-      kind: SecretProviderKind.make("one_password"),
+      kind: SecretProviderKind.make(draft.kind),
       label: label.success,
-      config: { account: account.success },
+      config: config.success,
     },
   });
 }

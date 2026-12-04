@@ -9982,18 +9982,8 @@
   "67678fd68bb24d27": "The name needs at least one letter or digit.",
   "fe6fc15c3bb8022e": "A secret provider with this name exists.",
   "0c816bce39329beb": "Edit {label}",
-  "02f531b974fc3dd5": "Add a 1Password provider",
   "acbf0b4710755dc1": "Personal",
   "bc714daca44e1826": "Save changes",
-  "787b3fff435313e4": [
-    "Provider variables on ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " can read values from it by name. Values are read with the op CLI on that server when a provider starts."
-  ],
   "daf8daec701f0863": "Account",
   "c3d6c8494c7d4b8f": "The account shorthand, sign-in address without https://, or ID that op account list shows.",
   "afa8b4a2e025dd36": "Value",
@@ -10009,7 +9999,6 @@
   "f7b9aef971c1ce37": "Check {label}",
   "3e3cabe47b0b5c07": "Voice · {provider}",
   "cd90b098a17bca20": "No secret providers configured.",
-  "1c9374501ee389d3": "Add a 1Password account, then pick it as the source of a provider variable.",
   "382541febe15f472": "Toggle account visibility",
   "40426afd511710f8": "Unsupported provider ({kind})",
   "69dc1b9968c66243": [
@@ -13042,5 +13031,19 @@
   "ac8333a3d147d558": "Multiple values",
   "ff0919ec1e51ac23": "Project default browser profile",
   "f7d20782e2767848": "Project default",
-  "92cf47e777fd26bd": "Set as project default"
+  "92cf47e777fd26bd": "Set as project default",
+  "736378276e9b41f4": "Use a Proton Pass reference like {example}.",
+  "79f7595fbc262cb0": [
+    "Read secrets on ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " using its password manager CLI."
+  ],
+  "25e70fb072f1fe63": "Password manager",
+  "5c63005556191556": "Uses the existing Proton Pass CLI session on this server.",
+  "9786933b60d65dfe": "Add a password manager, then pick it as a source for credentials.",
+  "a0715426a0704eb4": "Proton Pass CLI on this server"
 }

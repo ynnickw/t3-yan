@@ -8,7 +8,8 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vite-plus/test";
 
-import { approvedOrigin, find, submit } from "./ProtonPassLogin.ts";
+import { approvedOrigin, find } from "@t3tools/secret-provider-protonpass/server/driver";
+import { submit } from "./ProtonPassLogin.ts";
 
 const origin = "https://sign-in.example.test";
 const login = {

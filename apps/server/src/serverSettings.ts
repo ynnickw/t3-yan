@@ -22,6 +22,9 @@ import {
   type SecretReference,
   withIdleCompaction,
 } from "@t3tools/contracts";
+import * as ProtonPassDriver from "@t3tools/secret-provider-protonpass/server/driver";
+import * as ProtonPass from "@t3tools/secret-provider-protonpass/shared/definition";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -724,7 +727,8 @@ function foldLegacyProjectSettings(
 }
 
 const make = Effect.gen(function* () {
-  const { settingsPath } = yield* ServerConfig.ServerConfig;
+  const { settingsPath, desktopBrowserFd } = yield* ServerConfig.ServerConfig;
+  const platform = yield* HostProcess.Platform;
   const fs = yield* FileSystem.FileSystem;
   const pathService = yield* Path.Path;
   const secretStore = yield* ServerSecretStore.ServerSecretStore;
@@ -952,9 +956,30 @@ const make = Effect.gen(function* () {
     const sourceControlMigration = hasLegacySourceControl
       ? migrateLegacySourceControlSettings(folded, legacySourceControl)
       : { settings: folded, secretMoves: [] };
-    const migrated = settingsFileTrusted
+    let migrated = settingsFileTrusted
       ? yield* moveInlineSettingsSecrets(sourceControlMigration.settings)
       : folded;
+    if (
+      settingsFileTrusted &&
+      platform === "darwin" &&
+      desktopBrowserFd !== undefined &&
+      !migrated.protonPassCliMigrationComplete &&
+      !Object.hasOwn(migrated.secretProviders, ProtonPass.PROTON_PASS_PROVIDER_ID) &&
+      (yield* ProtonPassDriver.isSignedIn)
+    ) {
+      migrated = {
+        ...migrated,
+        protonPassCliMigrationComplete: true,
+        secretProviders: {
+          ...migrated.secretProviders,
+          [ProtonPass.PROTON_PASS_PROVIDER_ID]: {
+            kind: ProtonPass.definition.kind,
+            label: ProtonPass.definition.label,
+            config: ProtonPass.protonPassCliConfig,
+          },
+        },
+      };
+    }
     if (
       migrated !== loaded ||
       (settingsFileTrusted && legacyProviders !== undefined) ||
@@ -1278,7 +1303,14 @@ const make = Effect.gen(function* () {
           current,
           withoutRemovedSecretProviderReferences(current, vettedProviders.settings),
         );
-        const next = yield* normalizeServerSettings(persisted.settings);
+        const providerAdded = Object.values(patch.secretProviders ?? {}).some(
+          (provider) => provider?.kind === ProtonPass.definition.kind,
+        );
+        const next = yield* normalizeServerSettings({
+          ...persisted.settings,
+          protonPassCliMigrationComplete:
+            persisted.settings.protonPassCliMigrationComplete || providerAdded,
+        });
         const materializedNext = yield* Effect.uninterruptibleMask(() =>
           Effect.gen(function* () {
             yield* invalidateMaterialized;
