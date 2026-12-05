@@ -12973,5 +12973,8 @@
   "25e70fb072f1fe63": "パスワードマネージャー",
   "5c63005556191556": "このサーバーの既存の Proton Pass CLI セッションを使用します。",
   "9786933b60d65dfe": "パスワードマネージャーを追加し、認証情報の取得元として選択します。",
-  "a0715426a0704eb4": "このサーバーの Proton Pass CLI"
+  "a0715426a0704eb4": "このサーバーの Proton Pass CLI",
+  "d3485b82fb529866": "Passkey sign-in",
+  "3ee00b25e193ba8a": "Extensions",
+  "b2503f0ebcce373a": "Could not open browser extensions"
 }

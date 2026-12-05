@@ -434,6 +434,12 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       ipcRenderer.invoke(IpcChannels.PREVIEW_SET_SHOWN_CHANNEL, { tabId, shown }),
     setCaptureDrawn: (tabId, drawn) =>
       ipcRenderer.invoke(IpcChannels.PREVIEW_SET_CAPTURE_DRAWN_CHANNEL, { tabId, drawn }),
+    passkeyHelp: () => ipcRenderer.invoke(IpcChannels.PREVIEW_PASSKEY_HELP_CHANNEL),
+    manageBrowserExtensions: (environmentId, profileId) =>
+      ipcRenderer.invoke(IpcChannels.PREVIEW_BROWSER_EXTENSIONS_CHANNEL, {
+        environmentId,
+        profileId,
+      }),
     openDevTools: (tabId) =>
       ipcRenderer.invoke(IpcChannels.PREVIEW_OPEN_DEVTOOLS_CHANNEL, { tabId }),
     listBrowserImportSources: () => ipcRenderer.invoke(IpcChannels.PREVIEW_IMPORT_SOURCES_CHANNEL),

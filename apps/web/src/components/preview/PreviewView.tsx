@@ -529,6 +529,36 @@ export function PreviewView({
   const desktopCall = (op: ((tabId: string) => Promise<void>) | undefined) => () => {
     if (op && runtimeTabId) void op(runtimeTabId).catch(() => undefined);
   };
+  const nativeBrowserActions =
+    previewBridge && (!serverOwnsRendering || nativeServerTab)
+      ? {
+          ...(previewBridge.passkeyHelp && localApi && /^https?:\/\//i.test(url ?? "")
+            ? {
+                passkeyHelp: () =>
+                  void previewBridge
+                    ?.passkeyHelp?.()
+                    .then((open) => {
+                      if (open) handleOpenInBrowser();
+                    })
+                    .catch(() => undefined),
+              }
+            : {}),
+          ...(previewBridge.manageBrowserExtensions &&
+          activeProfileId !== INCOGNITO_BROWSER_PROFILE_ID
+            ? {
+                manageBrowserExtensions: () =>
+                  void previewBridge
+                    ?.manageBrowserExtensions?.(threadRef.environmentId, activeProfileId)
+                    .catch(() => {
+                      toastManager.add({
+                        type: "error",
+                        title: gt("Could not open browser extensions"),
+                      });
+                    }),
+              }
+            : {}),
+        }
+      : {};
   const moreMenuActions: PreviewMoreMenuActions | null = serverOwnsRendering
     ? {
         hardReload: () => void adjustServerTab({ hardReload: true }),
@@ -540,6 +570,7 @@ export function PreviewView({
         clearCache: () => void adjustServerTab({ clear: "cache" }),
         ...(nativeServerTab && previewBridge
           ? {
+              ...nativeBrowserActions,
               openDevTools: desktopCall(previewBridge.openDevTools),
               toggleNativePictureInPicture: () => handleNativePictureInPicture(),
               ...(canFindInPage ? { find: handleFind } : {}),
@@ -564,6 +595,7 @@ export function PreviewView({
             void previewBridge
               ?.clearCache(threadRef.environmentId, activeProfileId)
               .catch(() => undefined),
+          ...nativeBrowserActions,
           openDevTools: desktopCall(previewBridge.openDevTools),
           toggleNativePictureInPicture: () => handleNativePictureInPicture(),
           ...(canFindInPage ? { find: handleFind } : {}),

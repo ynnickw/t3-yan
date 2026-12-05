@@ -18,6 +18,9 @@ import type { PreviewableServer } from "./useDiscoveredLocalServers";
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(async (_tabId: string, _url: string): Promise<void> => undefined),
+  manageBrowserExtensions: vi.fn(
+    async (_environmentId: EnvironmentId, _profileId: string) => undefined,
+  ),
   rememberPreviewUrl: vi.fn(),
   readPreparedConnection: vi.fn(() => ({ httpBaseUrl: "http://172.25.85.75:3773" })),
   readEnvironmentScope: vi.fn((_environmentId?: unknown, _scope?: unknown) => true),
@@ -66,6 +69,7 @@ vi.mock(import("./previewBridge"), async (original) => ({
     goForward: vi.fn(async () => undefined),
     hardReload: vi.fn(async () => undefined),
     openDevTools: vi.fn(async () => undefined),
+    manageBrowserExtensions: mocks.manageBrowserExtensions,
     setColorScheme: vi.fn(async () => undefined),
     zoomIn: vi.fn(async () => undefined),
     zoomOut: vi.fn(async () => undefined),
@@ -267,6 +271,39 @@ describe("PreviewView", () => {
       await userEvent.click(page.getByRole("button", { name: "Dismiss notification" }));
     },
   );
+
+  it("opens extension management for the current desktop browser profile", async () => {
+    setup();
+    await using _screen = await render(view());
+    await userEvent.click(page.getByRole("button", { name: "Preview menu" }));
+    await userEvent.click(page.getByRole("menuitem", { name: "Extensions" }));
+    expect(mocks.manageBrowserExtensions).toHaveBeenCalledWith(
+      TEST_THREAD_REF.environmentId,
+      DEFAULT_BROWSER_PROFILE_ID,
+    );
+  });
+
+  it("opens extensions for server tabs rendered locally by Electron", async () => {
+    setup();
+    mocks.nativeServerTab = true;
+    await using _screen = await render(view());
+    await userEvent.click(page.getByRole("button", { name: "Preview menu" }));
+    await userEvent.click(page.getByRole("menuitem", { name: "Extensions" }));
+    expect(mocks.manageBrowserExtensions).toHaveBeenCalledWith(
+      TEST_THREAD_REF.environmentId,
+      DEFAULT_BROWSER_PROFILE_ID,
+    );
+  });
+
+  it("does not offer desktop extensions for server-rendered browser tabs", async () => {
+    setup();
+    mocks.streamedServerTab = true;
+    await using _screen = await render(view());
+    await userEvent.click(page.getByRole("button", { name: "Preview menu" }));
+    await expect
+      .element(page.getByRole("menuitem", { name: "Extensions" }))
+      .not.toBeInTheDocument();
+  });
 
   it("shows a desktop navigation before its backend status echo arrives", async () => {
     setup();

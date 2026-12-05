@@ -13036,5 +13036,8 @@
   "25e70fb072f1fe63": "Gestionnaire de mots de passe",
   "5c63005556191556": "Utilise la session CLI Proton Pass existante sur ce serveur.",
   "9786933b60d65dfe": "Ajoutez un gestionnaire de mots de passe pour l’utiliser comme source d’identifiants.",
-  "a0715426a0704eb4": "CLI Proton Pass sur ce serveur"
+  "a0715426a0704eb4": "CLI Proton Pass sur ce serveur",
+  "d3485b82fb529866": "Passkey sign-in",
+  "3ee00b25e193ba8a": "Extensions",
+  "b2503f0ebcce373a": "Could not open browser extensions"
 }

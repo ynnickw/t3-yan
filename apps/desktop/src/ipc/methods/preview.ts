@@ -38,6 +38,12 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 import * as NodeURL from "node:url";
+import { BrowserWindow } from "electron";
+import { msg } from "gt-i18n";
+import { m } from "../../i18n/messages.ts";
+import * as ElectronDialog from "../../electron/ElectronDialog.ts";
+import * as PreviewPasskeys from "../../preview/Passkeys.ts";
+import { showBrowserExtensions } from "../../preview/BrowserExtensions.ts";
 
 import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
@@ -353,6 +359,64 @@ const resolveClearPartitions = Effect.fn("desktop.ipc.preview.resolveClearPartit
   return [yield* manager.getBrowserPartition(scope, persistent, namespace)];
 });
 
+const passkeyHelp = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_PASSKEY_HELP_CHANNEL,
+  payload: Schema.Void,
+  result: Schema.Boolean,
+  handler: Effect.fn("desktop.ipc.preview.passkeyHelp")(function* () {
+    const environment = yield* DesktopEnvironment.DesktopEnvironment;
+    const passkeys = yield* PreviewPasskeys.PreviewPasskeys;
+    const dialog = yield* ElectronDialog.ElectronDialog;
+    const detail =
+      environment.platform === "darwin" && !passkeys.bridgeEnabled
+        ? m(
+            msg(
+              "This macOS build lacks Apple's browser passkey entitlement. Open the site in your system browser to use saved passkeys. Sign-in sessions are separate.",
+            ),
+          )
+        : m(
+            msg(
+              "When the website asks for a passkey, use your device's authentication prompt. You can also sign in in your system browser, which has a separate browser session.",
+            ),
+          );
+    const owner = BrowserWindow.getFocusedWindow();
+    const response = yield* dialog.showMessageBox(
+      {
+        type: "info",
+        message: m(msg("Passkey sign-in")),
+        detail,
+        buttons: [m(msg("Open in system browser")), m(msg("Close"))],
+        defaultId: 1,
+        cancelId: 1,
+      },
+      owner ?? undefined,
+    );
+    return response.response === 0;
+  }),
+});
+
+const manageBrowserExtensions = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_BROWSER_EXTENSIONS_CHANNEL,
+  payload: DesktopPreviewClearDataInputSchema,
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.preview.manageBrowserExtensions")(function* ({
+    environmentId,
+    profileId,
+  }) {
+    if (profileId === undefined || profileId === INCOGNITO_BROWSER_PROFILE_ID) return;
+    const owner = BrowserWindow.getFocusedWindow();
+    if (!owner) return;
+    const manager = yield* PreviewManager.PreviewManager;
+    const { scope, persistent, namespace } = resolvePartitionScope(environmentId, profileId);
+    const session = yield* manager.getBrowserSession(scope, persistent, namespace);
+    yield* Effect.tryPromise({
+      try: () => showBrowserExtensions(session, owner),
+      catch: (cause) =>
+        new PreviewManager.PreviewOperationError({ operation: "manageBrowserExtensions", cause }),
+    });
+  }),
+});
+
 const getPreviewConfig = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.PREVIEW_GET_CONFIG_CHANNEL,
   payload: DesktopPreviewConfigInputSchema,
@@ -568,6 +632,8 @@ export const methods = [
   setShown,
   setCaptureDrawn,
   openDevTools,
+  manageBrowserExtensions,
+  passkeyHelp,
   clearCookies,
   clearCache,
   getPreviewConfig,

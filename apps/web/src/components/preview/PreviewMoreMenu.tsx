@@ -38,6 +38,8 @@ export interface PreviewMoreMenuActions {
   readonly clearCookies: () => void;
   readonly clearCache: () => void;
   readonly openDevTools?: () => void;
+  readonly manageBrowserExtensions?: () => void;
+  readonly passkeyHelp?: () => void;
   readonly toggleNativePictureInPicture?: () => void;
   readonly find?: () => void;
 }
@@ -106,6 +108,16 @@ export function PreviewMoreMenu({
         <MenuItem onClick={actions.hardReload} disabled={disabled}>
           <T>Hard reload</T>
         </MenuItem>
+        {actions.passkeyHelp ? (
+          <MenuItem onClick={actions.passkeyHelp} disabled={disabled}>
+            <T>Passkey sign-in</T>
+          </MenuItem>
+        ) : null}
+        {actions.manageBrowserExtensions ? (
+          <MenuItem onClick={actions.manageBrowserExtensions}>
+            <T>Extensions</T>
+          </MenuItem>
+        ) : null}
         {actions.openDevTools ? (
           <MenuItem onClick={actions.openDevTools} disabled={disabled}>
             <T>Open DevTools</T>

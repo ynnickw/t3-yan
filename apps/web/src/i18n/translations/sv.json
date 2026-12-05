@@ -13043,5 +13043,8 @@
   "25e70fb072f1fe63": "Lösenordshanterare",
   "5c63005556191556": "Använder den befintliga Proton Pass CLI-sessionen på den här servern.",
   "9786933b60d65dfe": "Lägg till en lösenordshanterare och välj den som källa för inloggningsuppgifter.",
-  "a0715426a0704eb4": "Proton Pass CLI på den här servern"
+  "a0715426a0704eb4": "Proton Pass CLI på den här servern",
+  "d3485b82fb529866": "Passkey sign-in",
+  "3ee00b25e193ba8a": "Extensions",
+  "b2503f0ebcce373a": "Could not open browser extensions"
 }

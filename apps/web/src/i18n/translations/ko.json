@@ -12970,5 +12970,8 @@
   "25e70fb072f1fe63": "비밀번호 관리자",
   "5c63005556191556": "이 서버에 있는 기존 Proton Pass CLI 세션을 사용합니다.",
   "9786933b60d65dfe": "비밀번호 관리자를 추가한 뒤 자격 증명의 출처로 선택하세요.",
-  "a0715426a0704eb4": "이 서버의 Proton Pass CLI"
+  "a0715426a0704eb4": "이 서버의 Proton Pass CLI",
+  "d3485b82fb529866": "Passkey sign-in",
+  "3ee00b25e193ba8a": "Extensions",
+  "b2503f0ebcce373a": "Could not open browser extensions"
 }
