@@ -6,6 +6,7 @@ import {
   type ProviderConsumeResetCreditResult,
   type ProviderDriverKind,
   type ServerSettings,
+  resolveProviderInstanceEnabled,
   UsageLimitSourceConfig,
   settingsSecretLiteral,
   type UsageLimitSourceId,
@@ -34,6 +35,7 @@ import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
 import * as Settings from "../serverSettings.ts";
 import { windowLimitsModel } from "../provider/claudeUsageLimits.ts";
 import { makeCliproxyApi } from "./cliproxyApi.ts";
+import { AntigravityCliQuota, ANTIGRAVITY_CLI_QUOTA_SOURCE_ID } from "./AntigravityCliQuota.ts";
 
 const decodeHttpQuotaJson = Schema.decodeUnknownEffect(Schema.fromJsonString(HttpQuotaResponse));
 const decodeHttpQuotaResponse = Effect.fn("UsageLimitSources.decodeHttpQuotaResponse")(function* (
@@ -68,6 +70,7 @@ export class UsageLimitSources extends Context.Service<
     readonly current: Effect.Effect<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly streamChanges: Stream.Stream<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly refresh: Effect.Effect<void>;
+    readonly refreshOnDemand: Effect.Effect<void>;
     readonly consumeResetCredit: (
       input: UsageLimitSourceConsumeResetCreditInput,
     ) => Effect.Effect<ProviderConsumeResetCreditResult, UsageLimitSourceError>;
@@ -121,6 +124,11 @@ function keepLastGoodReadings(
   });
 }
 
+const antigravityEnabled = (settings: ServerSettings | null) =>
+  Object.values(settings?.providerInstances ?? {}).some(
+    (instance) => instance.driver === "antigravity" && resolveProviderInstanceEnabled(instance),
+  );
+
 function missingManagementKey(config: UsageLimitSourceConfig): string {
   return typeof config.managementKey === "string"
     ? "No management key configured."
@@ -134,6 +142,7 @@ export const make = Effect.gen(function* () {
   const settingsService = yield* Settings.ServerSettingsService;
   const secrets = yield* SecretResolver.SecretResolver;
   const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
+  const antigravityCliQuota = yield* AntigravityCliQuota;
   const readManagementKey = Effect.fn("UsageLimitSources.readManagementKey")(function* (
     config: UsageLimitSourceConfig,
   ) {
@@ -216,20 +225,35 @@ export const make = Effect.gen(function* () {
 
   // Serialize refreshes so slow old-settings reads cannot resurrect removed sources after newer refreshes.
   const refreshLock = yield* Semaphore.make(1);
-  const refresh = Effect.gen(function* () {
-    const settings = yield* settingsService.getSettings.pipe(
-      Effect.orElseSucceed((): ServerSettings | null => null),
-    );
-    const entries = Object.entries(settings?.usageLimitSources ?? {}).filter(
-      ([, config]) => config.enabled,
-    );
-    const snapshots = yield* Effect.forEach(
-      entries,
-      ([id, config]) => readSource(id as UsageLimitSourceId, config),
-      { concurrency: 4 },
-    );
-    yield* publish(keepLastGoodReadings(yield* Ref.get(stateRef), snapshots));
-  }).pipe(refreshLock.withPermits(1), Effect.ignoreCause({ log: true }));
+  const refreshSources = Effect.fn("UsageLimitSources.refreshSources")(
+    function* (onDemand: boolean) {
+      const settings = yield* settingsService.getSettings.pipe(
+        Effect.orElseSucceed((): ServerSettings | null => null),
+      );
+      const entries = Object.entries(settings?.usageLimitSources ?? {}).filter(
+        ([, config]) => config.enabled,
+      );
+      const snapshots = yield* Effect.forEach(
+        entries,
+        ([id, config]) => readSource(id as UsageLimitSourceId, config),
+        { concurrency: 4 },
+      );
+      const before = yield* Ref.get(stateRef);
+      const previousCli = before.find((source) => source.kind === "antigravity-cli");
+      const cli =
+        antigravityEnabled(settings) &&
+        !entries.some(([id]) => id === ANTIGRAVITY_CLI_QUOTA_SOURCE_ID)
+          ? onDemand
+            ? yield* antigravityCliQuota.read
+            : previousCli
+          : undefined;
+      yield* publish(keepLastGoodReadings(before, cli ? [...snapshots, cli] : snapshots));
+    },
+    refreshLock.withPermits(1),
+    Effect.ignoreCause({ log: true }),
+  );
+  const refresh = refreshSources(false);
+  const refreshOnDemand = refreshSources(true);
 
   // Shares the refresh lock so a stale in-flight read cannot overwrite a redemption.
   const consumeResetCredit = Effect.fn("UsageLimitSources.consumeResetCredit")(function* (
@@ -261,8 +285,15 @@ export const make = Effect.gen(function* () {
   }, refreshLock.withPermits(1));
 
   yield* settingsService.streamChanges.pipe(
-    Stream.map((settings) => settings.usageLimitSources),
-    Stream.changes,
+    Stream.map((settings) => ({
+      sources: settings.usageLimitSources,
+      antigravityEnabled: antigravityEnabled(settings),
+    })),
+    Stream.changesWith(
+      (left, right) =>
+        Equal.equals(left.sources, right.sources) &&
+        left.antigravityEnabled === right.antigravityEnabled,
+    ),
     Stream.runForEach(() => refresh),
     Effect.forkScoped,
   );
@@ -293,6 +324,7 @@ export const make = Effect.gen(function* () {
     current: Ref.get(stateRef),
     consumeResetCredit,
     refresh,
+    refreshOnDemand,
     get streamChanges() {
       return Stream.unwrap(
         Effect.gen(function* () {

@@ -5,6 +5,7 @@ import {
   ProviderInstanceId,
   type ServerProvider,
   type UsageLimitSourceAccount,
+  type UsageLimitSourceSnapshot,
   UsageLimitSourceId,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
@@ -17,6 +18,7 @@ import {
   sameUsageLimitCommandCoverage,
   withUsageLimitsCommands,
   collectLimitAccounts,
+  hasProviderUsageLimits,
   collectExternalUsageLinks,
   collectLimitPools,
   elapsedShare,
@@ -2033,4 +2035,46 @@ describe("ChatGPT sharing presentation", () => {
       }),
     ).toBe(false);
   });
+});
+
+it("shows standalone Antigravity CLI quotas in Usage without assigning them to an ACP thread", () => {
+  const antigravity = provider({
+    instanceId: ProviderInstanceId.make("antigravity"),
+    driver: ProviderDriverKind.make("antigravity"),
+  });
+  const source: UsageLimitSourceSnapshot = {
+    id: UsageLimitSourceId.make("standalone"),
+    kind: "antigravity-cli",
+    label: "Antigravity CLI",
+    checkedAt: "2026-09-03T11:00:00.000Z",
+    accounts: [
+      {
+        driver: antigravity.driver,
+        id: "Antigravity CLI",
+        usageLimits: {
+          checkedAt: "2026-09-03T11:00:00.000Z",
+          windows: [{ ...window, id: "gemini-5h" }],
+        },
+      },
+    ],
+  };
+  const presentations = new Map([
+    [
+      EnvironmentId.make("local"),
+      {
+        entry: { target: { label: "Mac" } },
+        serverConfig: { providers: [antigravity], usageLimitSources: [source] },
+      },
+    ],
+  ]);
+  expect(collectLimitPools(collectLimitAccounts(presentations), now)[0]).toMatchObject({
+    driver: "antigravity",
+    windows: [{ remainingPercent: 60 }],
+  });
+  expect(hasProviderUsageLimits(antigravity.driver, [antigravity], [source])).toBe(false);
+  expect(
+    collectProviderUsageLimits(antigravity.instanceId, [antigravity], [source], now),
+  ).toBeNull();
+  expect(withUsageLimitsCommands([antigravity], [source])[0]?.slashCommands).toEqual([]);
+  expect(sameUsageLimitCommandCoverage([], [source])).toBe(true);
 });

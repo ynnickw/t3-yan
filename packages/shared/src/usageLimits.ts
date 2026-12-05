@@ -301,6 +301,7 @@ export interface LimitAccount {
     readonly label: string;
   }>;
   readonly sourceLabel: string | null;
+  readonly sourceKind?: UsageLimitSourceSnapshot["kind"];
   readonly redeem: {
     readonly environmentId: EnvironmentId;
     readonly input: ProviderConsumeResetCreditInput;
@@ -440,6 +441,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
           accentColor: undefined,
           environments: [],
           sourceLabel,
+          sourceKind: source.kind,
           redeem: account.usageLimits.resetCredits?.nextCreditId
             ? {
                 environmentId,
@@ -847,8 +849,9 @@ export function hasProviderUsageLimits(
     providersWithLimits(providers).some((provider) => provider.driver === driver) ||
     sources.some(
       (source) =>
-        source.accounts.some((account) => account.driver === driver) ||
-        (source.error !== undefined && source.accounts.length === 0),
+        source.kind !== "antigravity-cli" &&
+        (source.accounts.some((account) => account.driver === driver) ||
+          (source.error !== undefined && source.accounts.length === 0)),
     )
   );
 }
@@ -860,9 +863,11 @@ export function sameUsageLimitCommandCoverage(
   const coverage = (sources: UsageLimitSourceSnapshots) =>
     new Set(
       sources.flatMap((source) =>
-        source.error !== undefined && source.accounts.length === 0
-          ? ["*"]
-          : source.accounts.map((account) => String(account.driver)),
+        source.kind === "antigravity-cli"
+          ? []
+          : source.error !== undefined && source.accounts.length === 0
+            ? ["*"]
+            : source.accounts.map((account) => String(account.driver)),
       ),
     );
   const before = coverage(previous);
@@ -875,11 +880,12 @@ export function withUsageLimitsCommands(
   providers: readonly ServerProvider[],
   sources: UsageLimitSourceSnapshots,
 ): ServerProvider[] {
+  const threadSources = sources.filter((source) => source.kind !== "antigravity-cli");
   const supportedDrivers = new Set([
     ...providersWithLimits(providers).map((provider) => provider.driver),
-    ...sources.flatMap((source) => source.accounts.map((account) => account.driver)),
+    ...threadSources.flatMap((source) => source.accounts.map((account) => account.driver)),
   ]);
-  const unreadableSource = sources.some(
+  const unreadableSource = threadSources.some(
     (source) => source.error !== undefined && source.accounts.length === 0,
   );
   return providers.map((provider) => {
@@ -948,12 +954,13 @@ export function collectProviderUsageLimits(
   const selected = providers.find((provider) => provider.instanceId === instanceId);
   if (!selected) return null;
   // Only an instance sent to a hub is known to reach the accounts that hub routes its model to.
-  const hubs = instanceHubs(selected, sources);
+  const threadSources = sources.filter((source) => source.kind !== "antigravity-cli");
+  const hubs = instanceHubs(selected, threadSources);
   const routes =
     hubs.length > 0
       ? hubRoutes(hubs, selected.driver, model)
       : (account: UsageLimitSourceAccount) => account.driver === selected.driver;
-  const shownHubs = hubs.length > 0 ? hubs : sources;
+  const shownHubs = hubs.length > 0 ? hubs : threadSources;
   const drivers = new Set(
     shownHubs.flatMap((source) => source.accounts.filter(routes).map((account) => account.driver)),
   );

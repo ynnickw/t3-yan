@@ -415,6 +415,11 @@ export function UsageLimitsSection({
               ...config,
               providers: config.providers.filter((provider) => isVisible(provider.driver)),
               usageLimitSources: config.usageLimitSources?.flatMap((source) => {
+                if (
+                  source.kind === "antigravity-cli" &&
+                  hiddenDrivers.has(PROVIDER_PRESENTATION.antigravity.driverKind)
+                )
+                  return [];
                 const accounts = source.accounts.filter((account) => isVisible(account.driver));
                 return accounts.length === 0 && source.accounts.length > 0
                   ? []

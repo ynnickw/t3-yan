@@ -3,6 +3,8 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
+  type UsageLimitSourceSnapshot,
+  UsageLimitSourceId,
 } from "@t3tools/contracts";
 import { CHATGPT_USAGE_URL } from "@t3tools/shared/usageLimits";
 import { describe, expect, it } from "vite-plus/test";
@@ -102,4 +104,51 @@ describe("UsageLimitsPooled next refill", () => {
     );
     await expect.element(screen.getByText(/^↻ \+\d+%$/)).not.toBeInTheDocument();
   });
+});
+
+it("renders the official Antigravity CLI's separate model-group windows", async () => {
+  const source: UsageLimitSourceSnapshot = {
+    id: UsageLimitSourceId.make("standalone"),
+    kind: "antigravity-cli",
+    label: "Antigravity CLI",
+    checkedAt,
+    accounts: [
+      {
+        id: "Antigravity CLI",
+        driver: ProviderDriverKind.make("antigravity"),
+        usageLimits: {
+          checkedAt,
+          windows: [
+            { id: "gemini-5h", kind: "session", label: "5-hour · Gemini", usedPercent: 31 },
+            { id: "gemini-weekly", kind: "weekly", label: "Weekly · Gemini", usedPercent: 98 },
+            { id: "3p-5h", kind: "session", label: "5-hour · Claude & GPT", usedPercent: 0 },
+            { id: "3p-weekly", kind: "weekly", label: "Weekly · Claude & GPT", usedPercent: 50 },
+          ],
+        },
+      },
+    ],
+  };
+  const presentations = new Map([
+    [
+      EnvironmentId.make("desk"),
+      {
+        entry: { target: { label: "Desk" } },
+        serverConfig: { providers: [], usageLimitSources: [source] },
+      },
+    ],
+  ]);
+  await using screen = await render(
+    <UsageLimitsPooled presentations={presentations} now={Date.parse(checkedAt)} />,
+  );
+  await expect.element(screen.getByRole("heading", { name: "Antigravity CLI" })).toBeVisible();
+  for (const heading of [
+    "5-hour · Gemini",
+    "Weekly · Gemini",
+    "5-hour · Claude & GPT",
+    "Weekly · Claude & GPT",
+  ]) {
+    await expect.element(screen.getByText(heading, { exact: true })).toBeVisible();
+  }
+  await expect.element(screen.getByText("2%", { exact: true }).first()).toBeVisible();
+  await expect.element(screen.getByText("50%", { exact: true }).first()).toBeVisible();
 });

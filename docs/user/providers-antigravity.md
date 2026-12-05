@@ -52,6 +52,7 @@ Add a separate Antigravity instance in **Settings → Providers** for each Googl
 
 ## Usage and troubleshooting
 
-- T3 Code does not read your Google account's Antigravity allowances; **Usage** shows tokens and cost from Antigravity's local history.
+- **Usage → Limits** in T3 YaN can show the standalone Antigravity CLI account's model quotas on macOS and Linux. Install and sign in to the official `agy` CLI on the environment, then open or refresh Limits. YaN reads the CLI's documented status-line quota data without sending a model prompt. The rows are labeled **Antigravity CLI** because the standalone CLI and the T3-managed ACP account have separate sign-ins.
+- Tokens and estimated costs are read from Antigravity's local history. Thread-specific subscription limits are unavailable through ACP.
 - Use **Refresh provider status** (web/desktop) or **Refresh models** (mobile) to reload models and access.
 - For `SUBSCRIPTION_REQUIRED` or account restriction errors, see [Google's account plans](https://antigravity.google/docs/plans).

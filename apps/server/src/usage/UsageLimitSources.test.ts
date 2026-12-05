@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import {
   ProviderDriverKind,
+  ProviderInstanceId,
   SecretProviderId,
   ServerConfigStreamEvent,
   UsageLimitSourceId,
@@ -21,6 +22,7 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as UsageLimitSources from "./UsageLimitSources.ts";
+import { AntigravityCliQuota, ANTIGRAVITY_CLI_QUOTA_SOURCE_ID } from "./AntigravityCliQuota.ts";
 
 const encodeConfigEvent = Schema.encodeSync(ServerConfigStreamEvent);
 
@@ -522,4 +524,61 @@ it.effect("the reset fallback refreshes its hub, and a stalled hub cannot hold t
     yield* TestClock.adjust("5 seconds");
     expect(yield* Fiber.join(stalled)).toBeNull();
   }),
+);
+
+it.effect(
+  "reads standalone CLI quotas on demand and preserves them across passive refreshes",
+  () => {
+    let reads = 0;
+    const sample: UsageLimitSourceSnapshot = {
+      id: ANTIGRAVITY_CLI_QUOTA_SOURCE_ID,
+      kind: "antigravity-cli",
+      label: "Antigravity CLI",
+      checkedAt: "2026-12-05T10:00:00.000Z",
+      accounts: [],
+      error: "A standalone CLI sample",
+    };
+    return Effect.gen(function* () {
+      const sources = yield* UsageLimitSources.make;
+      yield* sources.refresh;
+      expect(reads).toBe(0);
+      expect(yield* sources.current).toEqual([]);
+      yield* sources.refreshOnDemand;
+      expect(reads).toBe(1);
+      expect(yield* sources.current).toEqual([sample]);
+      yield* sources.refresh;
+      expect(reads).toBe(1);
+      expect(yield* sources.current).toEqual([sample]);
+    }).pipe(
+      Effect.provide([
+        Layer.succeed(AntigravityCliQuota, {
+          read: Effect.sync(() => {
+            reads++;
+            return sample;
+          }),
+        }),
+        Layer.succeed(SecretResolver.SecretResolver, {
+          label: (provider) => Effect.succeed(provider),
+          read: (references) => Effect.succeed(references.map(() => undefined)),
+          invalidate: () => Effect.void,
+        }),
+        ServerSettings.layerTest({
+          providerInstances: {
+            [ProviderInstanceId.make("antigravity")]: {
+              driver: ProviderDriverKind.make("antigravity"),
+              enabled: true,
+            },
+          },
+        }),
+        Layer.mock(BackgroundPolicy.BackgroundPolicy)({
+          shouldRunScopeWork: () => Effect.succeed(false),
+        }),
+        Layer.succeed(
+          HttpClient.HttpClient,
+          HttpClient.make(() => Effect.die("Unexpected network request")),
+        ),
+        NodeCrypto.layer,
+      ]),
+    );
+  },
 );
