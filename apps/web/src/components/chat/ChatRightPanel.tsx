@@ -37,6 +37,7 @@ type ChatRightPanelProps = Omit<
 export function ChatRightPanel(props: ChatRightPanelProps) {
   const gt = useGT();
   const {
+    ref,
     sheet,
     workspaceLayoutElement,
     widthStorageKey,
@@ -78,22 +79,18 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
   const paneProps = (pane: RightPanelPane, surfaces: readonly RightPanelSurface[]) => ({
     pane,
     paneFocused: split?.focusedPane === pane,
+    ref: split?.focusedPane === pane ? (ref ?? null) : null,
     onFocusPane: () => onFocusPane(pane),
     surfaces,
     activeSurfaceId: split?.[pane] ?? null,
     onMoveToOtherPane: (surface: RightPanelSurface) =>
       onMoveSurfaceToPane(surface, pane === "top" ? "bottom" : "top"),
-    onMoveSurface: tabs.onMoveSurface
-      ? (surfaceId: string, toIndex: number) => {
-          const target = surfaces[toIndex];
-          if (target) tabs.onMoveSurface?.(surfaceId, tabs.surfaces.indexOf(target));
-        }
-      : undefined,
   });
-  const splitLabel = split ? gt("Unsplit right panel") : gt("Split right panel");
+  const splitLabel = split ? gt`Unsplit right panel` : gt`Split right panel`;
   const panel = (
     <RightPanelTabs
       {...tabs}
+      ref={ref ?? null}
       {...(split
         ? paneProps(
             "top",

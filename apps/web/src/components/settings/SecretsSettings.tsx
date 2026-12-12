@@ -126,8 +126,8 @@ function EnvironmentSecretProviders({
         ) : null}
         {entries.length === 0 ? (
           <SettingsRow
-            title={gt("No secret providers configured.")}
-            description={gt("Add a password manager, then pick it as a source for credentials.")}
+            title={gt`No secret providers configured.`}
+            description={gt`Add a password manager, then pick it as a source for credentials.`}
           />
         ) : (
           entries.map(([id, config]) => {
@@ -153,16 +153,16 @@ function EnvironmentSecretProviders({
                       <span className="shrink-0">{kind.name} ·</span>
                       <RedactedSensitiveText
                         value={classified.account}
-                        ariaLabel={gt("Toggle account visibility")}
-                        revealTooltip={gt("Click to reveal account")}
-                        hideTooltip={gt("Click to hide account")}
+                        ariaLabel={gt`Toggle account visibility`}
+                        revealTooltip={gt`Click to reveal account`}
+                        hideTooltip={gt`Click to hide account`}
                         className="max-w-full truncate"
                       />
                     </span>
                   ) : classified.kind === "proton_pass" ? (
-                    gt("Proton Pass CLI on this server")
+                    gt`Proton Pass CLI on this server`
                   ) : (
-                    gt("Unsupported provider ({kind})", { kind: config.kind })
+                    gt`Unsupported provider (${{ kind: config.kind }})`
                   )
                 }
                 control={

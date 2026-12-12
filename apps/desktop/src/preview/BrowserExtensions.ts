@@ -145,8 +145,8 @@ export async function showBrowserExtensions(session: Session, owner: BrowserWind
         if (!owner.isDestroyed()) {
           return dialog.showMessageBox(owner, {
             type: "error",
-            message: m(msg("Could not manage the browser extension.")),
-            detail: m(msg("Check the extension folder and its compatibility with Electron.")),
+            message: m(msg`Could not manage the browser extension.`),
+            detail: m(msg`Check the extension folder and its compatibility with Electron.`),
           });
         }
       })
@@ -157,11 +157,11 @@ export async function showBrowserExtensions(session: Session, owner: BrowserWind
   const loaded = session.extensions.getAllExtensions();
   const menu = Menu.buildFromTemplate([
     {
-      label: m(msg("Load unpacked extension…")),
+      label: m(msg`Load unpacked extension…`),
       click: () =>
         run(async () => {
           const selected = await dialog.showOpenDialog(owner, {
-            title: m(msg("Choose an unpacked Chrome extension")),
+            title: m(msg`Choose an unpacked Chrome extension`),
             properties: ["openDirectory"],
           });
           const directory = selected.filePaths[0];
@@ -178,13 +178,11 @@ export async function showBrowserExtensions(session: Session, owner: BrowserWind
               : NodePath.basename(directory);
           const response = await dialog.showMessageBox(owner, {
             type: "warning",
-            message: m(msg("Install extension {name}?", { name: name.slice(0, 120) })),
+            message: m(msg`Install extension ${{ name: name.slice(0, 120) }}?`),
             detail: m(
-              msg(
-                "Only install extensions you trust. Extensions can access websites and data in this browser profile according to their permissions. Electron supports only some Chrome extension APIs. The selected folder will be loaded when this profile opens.",
-              ),
+              msg`Only install extensions you trust. Extensions can access websites and data in this browser profile according to their permissions. Electron supports only some Chrome extension APIs. The selected folder will be loaded when this profile opens.`,
             ),
-            buttons: [m(msg("Install")), m(msg("Cancel"))],
+            buttons: [m(msg`Install`), m(msg`Cancel`)],
             defaultId: 1,
             cancelId: 1,
           });
@@ -193,9 +191,9 @@ export async function showBrowserExtensions(session: Session, owner: BrowserWind
           if (!owner.isDestroyed()) {
             await dialog.showMessageBox(owner, {
               type: "info",
-              message: m(msg("Extension installed")),
+              message: m(msg`Extension installed`),
               detail: m(
-                msg("Reload open tabs in this profile to activate the extension on those pages."),
+                msg`Reload open tabs in this profile to activate the extension on those pages.`,
               ),
             });
           }
@@ -206,18 +204,18 @@ export async function showBrowserExtensions(session: Session, owner: BrowserWind
       const extension = loaded.find((item) => item.path === path);
       const popup = extension && extensionPopupUrl(extension);
       return {
-        label: extension?.name ?? m(msg("{name} (unavailable)", { name: NodePath.basename(path) })),
+        label: extension?.name ?? m(msg`${{ name: NodePath.basename(path) }} (unavailable)`),
         submenu: [
           ...(extension && popup
             ? [
                 {
-                  label: m(msg("Open extension")),
+                  label: m(msg`Open extension`),
                   click: () => openExtensionPopup(session, extension, owner, popup),
                 },
               ]
             : []),
           {
-            label: m(msg("Remove extension")),
+            label: m(msg`Remove extension`),
             click: () =>
               run(async () => {
                 await removeBrowserExtension(session, path);
@@ -226,7 +224,7 @@ export async function showBrowserExtensions(session: Session, owner: BrowserWind
         ],
       };
     }),
-    ...(paths.length === 0 ? [{ label: m(msg("No extensions installed")), enabled: false }] : []),
+    ...(paths.length === 0 ? [{ label: m(msg`No extensions installed`), enabled: false }] : []),
   ]);
   menu.popup({ window: owner });
 }

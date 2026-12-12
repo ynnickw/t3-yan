@@ -28,7 +28,7 @@ export function RightPanelStack({ top, bottom }: { top: ReactNode; bottom?: Reac
         <div
           role="separator"
           aria-orientation="horizontal"
-          aria-label={gt("Resize workspace panes")}
+          aria-label={gt`Resize workspace panes`}
           aria-valuemin={MIN_PERCENT}
           aria-valuemax={MAX_PERCENT}
           aria-valuenow={topPercent}

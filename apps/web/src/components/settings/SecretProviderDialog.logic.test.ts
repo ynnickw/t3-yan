@@ -1,4 +1,3 @@
-import { SecretProviderId } from "@t3tools/contracts";
 import * as Result from "effect/Result";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -34,23 +33,6 @@ describe("secretProviderFromDraft", () => {
       "account",
       "name",
     ]);
-  });
-
-  it("keeps the id when an edit renames the provider", () => {
-    const id = SecretProviderId.make("personal");
-    const result = secretProviderFromDraft(
-      { kind: "one_password", name: "Personal (team)", account: "team.1password.com" },
-      new Set(["personal"]),
-      { mode: "edit", id },
-    );
-    expect(Result.isSuccess(result) && result.success).toEqual({
-      id,
-      config: {
-        kind: "one_password",
-        label: "Personal (team)",
-        config: { account: "team.1password.com" },
-      },
-    });
   });
 
   it("uses the current Proton Pass CLI session without 1Password account fields", () => {

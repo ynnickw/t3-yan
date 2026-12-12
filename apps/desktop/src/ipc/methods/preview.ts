@@ -8,6 +8,7 @@ import {
   DesktopPreviewFindInPageInputSchema,
   DesktopPreviewNavigateInputSchema,
   DesktopPreviewRecordingArtifactSchema,
+  DesktopPreviewReadArtifactInputSchema,
   DesktopPreviewRecordingSaveInputSchema,
   DesktopPreviewRegisterWebviewInputSchema,
   DesktopPreviewScreenshotArtifactSchema,
@@ -370,22 +371,18 @@ const passkeyHelp = DesktopIpc.makeIpcMethod({
     const detail =
       environment.platform === "darwin" && !passkeys.bridgeEnabled
         ? m(
-            msg(
-              "This macOS build lacks Apple's browser passkey entitlement. Open the site in your system browser to use saved passkeys. Sign-in sessions are separate.",
-            ),
+            msg`This macOS build lacks Apple's browser passkey entitlement. Open the site in your system browser to use saved passkeys. Sign-in sessions are separate.`,
           )
         : m(
-            msg(
-              "When the website asks for a passkey, use your device's authentication prompt. You can also sign in in your system browser, which has a separate browser session.",
-            ),
+            msg`When the website asks for a passkey, use your device's authentication prompt. You can also sign in in your system browser, which has a separate browser session.`,
           );
     const owner = BrowserWindow.getFocusedWindow();
     const response = yield* dialog.showMessageBox(
       {
         type: "info",
-        message: m(msg("Passkey sign-in")),
+        message: m(msg`Passkey sign-in`),
         detail,
-        buttons: [m(msg("Open in system browser")), m(msg("Close"))],
+        buttons: [m(msg`Open in system browser`), m(msg`Close`)],
         defaultId: 1,
         cancelId: 1,
       },
@@ -599,6 +596,16 @@ const copyArtifactToClipboard = DesktopIpc.makeIpcMethod({
   }),
 });
 
+const readArtifact = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_READ_ARTIFACT_CHANNEL,
+  payload: DesktopPreviewReadArtifactInputSchema,
+  result: Schema.Uint8Array,
+  handler: Effect.fn("desktop.ipc.preview.readArtifact")(function* ({ artifactId, maxBytes }) {
+    const manager = yield* PreviewManager.PreviewManager;
+    return yield* manager.readArtifact(artifactId, maxBytes);
+  }),
+});
+
 const saveRecording = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.PREVIEW_RECORDING_SAVE_CHANNEL,
   payload: DesktopPreviewRecordingSaveInputSchema,
@@ -649,6 +656,7 @@ export const methods = [
   captureScreenshot,
   revealArtifact,
   copyArtifactToClipboard,
+  readArtifact,
   openPictureInPicture,
   closePictureInPicture,
   startRecording,

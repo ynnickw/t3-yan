@@ -12,7 +12,7 @@ Install the Node and pnpm versions in [package.json](./package.json), Xcode comm
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm exec vp run dist:desktop:artifact --platform mac --target dir --arch arm64 --build-version 0.1.13 --output-dir release
+pnpm exec vp run dist:desktop:artifact --platform mac --target dir --arch arm64 --build-version 0.1.15 --output-dir release
 ```
 
 The app bundle is in the platform directory under `release/`. Use `--arch x64` when building on an Intel Mac. The local build uses ad hoc signing.
