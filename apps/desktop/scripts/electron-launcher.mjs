@@ -18,7 +18,7 @@ const APP_BUNDLE_ID = isDevelopment
   ? `com.ynnickw.t3yan.dev.${devBundleIdSuffix || "local"}`
   : "com.ynnickw.t3yan";
 const APP_PROTOCOL_SCHEMES = isDevelopment ? ["t3code-dev"] : ["t3code"];
-const LAUNCHER_VERSION = 20;
+const LAUNCHER_VERSION = 22;
 const macIconPngPath = NodePath.join(repoRoot, "assets", "yan", "macos.png");
 // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher script has no Effect runtime.
 const hostPlatform = NodeOS.platform();

@@ -7,6 +7,9 @@ import type {
   RightPanelSurface,
   ThreadRightPanelState,
 } from "../../rightPanelStore";
+import type { ScopedThreadRef } from "@t3tools/contracts";
+import { previewRuntimeTabId } from "../../browser/previewRuntimeTabId";
+import { useThreadPreviewState } from "../../previewStateStore";
 import { RightPanelSheet } from "../RightPanelSheet";
 import { RightPanelTabs, type RightPanelTabsProps } from "../RightPanelTabs";
 import { Button } from "../ui/button";
@@ -14,12 +17,20 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 type ChatRightPanelProps = Omit<
   RightPanelTabsProps,
-  "mode" | "inlineSize" | "maximized" | "onFocusPane"
+  | "mode"
+  | "onFocusPane"
+  | "inlineSize"
+  | "maximized"
+  | "previewSessions"
+  | "desktopByTabId"
+  | "previewRuntimeTabId"
+  | "widthStorageKey"
 > & {
+  readonly threadRef: ScopedThreadRef;
   readonly sheet: boolean;
   readonly maximized: boolean;
   readonly workspaceLayoutElement: HTMLElement | null;
-  readonly widthStorageKey: string;
+  readonly widthStorageKey: string | undefined;
   readonly sheetAnimationDurationMs: number;
   readonly onCloseSheet: () => void;
   readonly split: ThreadRightPanelState["split"];
@@ -31,13 +42,14 @@ type ChatRightPanelProps = Omit<
 
 /**
  * The right panel, inline beside the chat column or as a sheet on narrow
- * layouts. Its width follows a resize drag every frame, so the width state
- * lives here rather than in ChatView.
+ * layouts. Resize drag width and browser preview session state live here rather
+ * than in ChatView so frequent updates stay localized to the panel.
  */
 export function ChatRightPanel(props: ChatRightPanelProps) {
   const gt = useGT();
   const {
     ref,
+    threadRef,
     sheet,
     workspaceLayoutElement,
     widthStorageKey,
@@ -56,15 +68,23 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
     container: workspaceLayoutElement,
     widthStorageKey,
   });
+  const previewState = useThreadPreviewState(threadRef);
+  const resolvePreviewRuntimeTabId = (tabId: string) =>
+    previewRuntimeTabId(threadRef, previewState.serverEpoch, tabId);
+  const previewProps = {
+    previewSessions: previewState.sessions,
+    desktopByTabId: previewState.desktopByTabId,
+    previewRuntimeTabId: resolvePreviewRuntimeTabId,
+  };
   const selectBrowserPane = useEffectEvent((event: PointerEvent) => {
     if (!(event.target instanceof HTMLElement) || event.target.tagName !== "WEBVIEW") return;
     const runtimeTabId = event.target.dataset.previewTab;
-    if (!split || !runtimeTabId || !tabs.previewRuntimeTabId) return;
+    if (!split || !runtimeTabId) return;
     const surface = tabs.surfaces.find(
       (entry) =>
         entry.kind === "preview" &&
         entry.resourceId &&
-        tabs.previewRuntimeTabId?.(entry.resourceId) === runtimeTabId,
+        resolvePreviewRuntimeTabId(entry.resourceId) === runtimeTabId,
     );
     if (surface?.id === split.top) onFocusPane("top");
     else if (surface?.id === split.bottom) onFocusPane("bottom");
@@ -90,6 +110,7 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
   const panel = (
     <RightPanelTabs
       {...tabs}
+      {...previewProps}
       ref={ref ?? null}
       {...(split
         ? paneProps(
@@ -124,6 +145,7 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
         split ? (
           <RightPanelTabs
             {...tabs}
+            {...previewProps}
             {...paneProps(
               "bottom",
               tabs.surfaces.filter((surface) => split.bottomSurfaceIds.includes(surface.id)),
