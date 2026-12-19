@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off - Playwright routing runs outside the Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- Playwright routing runs outside the Effect runtime.
 import { approvedOrigin, type Login } from "@t3tools/secret-provider-protonpass/server/driver";
 import * as Schema from "effect/Schema";
 import * as NodeCrypto from "node:crypto";

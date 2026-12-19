@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Native menu callbacks run outside the Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- Native menu callbacks run outside the Effect runtime.
 import { BrowserWindow, dialog, Menu, type Extension, type Session } from "electron";
 import { msg } from "gt-i18n";
 import * as NodeFSP from "node:fs/promises";

@@ -229,6 +229,7 @@ const make = Effect.gen(function* () {
       const detachData = yield* Effect.sync(() => child.onData(() => {}));
       yield* Effect.addFinalizer(() => Effect.sync(detachData));
       const capture = fs.readFileString(outputPath).pipe(
+        // oxlint-disable-next-line effecttsgo/flat-map-map-to-zip-with -- Timestamp the quota sample after the status-line file is read.
         Effect.flatMap((text) =>
           DateTime.now.pipe(
             Effect.map((now) => parseAntigravityCliQuota(text, DateTime.formatIso(now))),

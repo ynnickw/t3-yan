@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Isolated filesystem fixtures for the native menu adapter.
+// oxlint-disable effecttsgo/node-builtin-import -- Isolated filesystem fixtures for the native menu adapter.
 import type { Extension, Session } from "electron";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";

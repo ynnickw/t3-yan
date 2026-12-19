@@ -865,7 +865,11 @@ describe("PreviewManager", () => {
         ]);
         beforeInput({ preventDefault } as never, { ...key, key: "C", shift: true } as never);
         expect(focus).toHaveBeenCalledOnce();
-        expect(send).toHaveBeenLastCalledWith("desktop:menu-action", "thread.copyReference");
+        expect(send).toHaveBeenLastCalledWith(
+          "desktop:menu-action",
+          "thread.copyReference",
+          "tab_older",
+        );
         expect(focus.mock.invocationCallOrder[0]).toBeLessThan(send.mock.invocationCallOrder[0]!);
         send.mockClear();
         yield* manager.setForwardedShortcuts([{ command: "view.reopenClosed", shortcut }]);

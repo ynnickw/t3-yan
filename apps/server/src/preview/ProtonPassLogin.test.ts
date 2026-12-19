@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Exercise real browser navigations with loopback HTTP fixtures.
+// oxlint-disable effecttsgo/node-builtin-import -- Exercise real browser navigations with loopback HTTP fixtures.
 import { it } from "@effect/vitest";
 import * as NodeHttp from "node:http";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";

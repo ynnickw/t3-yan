@@ -62,9 +62,8 @@ describe("UsageLimitsPooled ChatGPT usage card", () => {
     await expect
       .element(screen.getByText("ChatGPT Work on Desk, ChatGPT Personal on Desk"))
       .toBeVisible();
-    await expect
-      .element(screen.getByText("View usage in ChatGPT with your connected account."))
-      .toBeVisible();
+    await expect.element(screen.getByText(/View your usage in ChatGPT/)).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Manage usage" })).toBeVisible();
   });
 });
 
